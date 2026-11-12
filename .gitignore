@@ -1,0 +1,43 @@
+# --- Footage and rights-restricted data: never commit ---
+# Keep pro reference clips OUTSIDE this repo entirely (e.g. ~/mockingbird-private/).
+# These patterns are a second line of defense.
+data/
+private/
+clips/
+*.mp4
+*.mov
+*.m4v
+*.avi
+*.mkv
+*.webm
+
+# Model weights and training runs
+*.pt
+*.onnx
+*.mlpackage
+runs/
+weights/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Node / web
+node_modules/
+web/dist/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
