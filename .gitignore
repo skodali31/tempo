@@ -15,6 +15,8 @@ clips/
 *.pt
 *.onnx
 *.mlpackage
+*.task
+models/
 runs/
 weights/
 

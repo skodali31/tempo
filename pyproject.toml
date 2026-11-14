@@ -5,11 +5,15 @@ description = "Compare your basketball shooting and dribbling film to a referenc
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
+    "mediapipe>=1.2.3",
     "numpy>=1.26",
+    "scipy>=1.17.1",
 ]
 
+[project.scripts]
+mockingbird = "mockingbird.cli:main"
+
 # Add heavier dependencies when the weekend that needs them starts, e.g.
-#   Weekend 2: uv add mediapipe opencv-python scipy
 #   Weekend 3: uv add ultralytics
 #   Weekend 7: uv add fastapi uvicorn redis rq psycopg[binary] pgvector
 

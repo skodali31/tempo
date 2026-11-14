@@ -36,6 +36,19 @@ uv run pytest
 uv run ruff check .
 ```
 
+## Usage
+
+```bash
+# Hand-label release frames (or --mode bounce) for one clip; writes labels/releases.csv
+uv run mockingbird label ~/mockingbird-private/clips/shot_001.mp4 --mode release
+
+# One-time: download the MediaPipe pose model (~30 MB) into models/
+uv run mockingbird download-model
+
+# Extract, gap-fill, and smooth pose landmarks; prints the missing-keypoint rate
+uv run mockingbird pose ~/mockingbird-private/clips/shot_001.mp4 --out shot_001.npz
+```
+
 ## Footage and rights
 
 - Pro game footage is copyrighted. Keep pro clips **outside this repo** (for example
