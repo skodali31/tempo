@@ -38,6 +38,8 @@ uv run ruff check .
 
 ## Usage
 
+Before filming, read the [recording guide](docs/RECORDING.md).
+
 ```bash
 # Hand-label release frames (or --mode bounce) for one clip; writes labels/releases.csv
 uv run mockingbird label ~/mockingbird-private/clips/shot_001.mp4 --mode release
