@@ -78,7 +78,7 @@ def gate(
             flagged, reason = False, f"only {s.n} shots; need {min_shots}"
         elif np.isnan(diff):
             flagged, reason = False, "missing values"
-        elif abs(diff) > threshold:
+        elif abs(diff) > threshold + 1e-9:  # epsilon: float noise is not a difference
             flagged, reason = True, f"|diff| {abs(diff):.3g} > threshold {threshold:.3g}"
         else:
             flagged, reason = False, f"|diff| {abs(diff):.3g} within threshold {threshold:.3g}"

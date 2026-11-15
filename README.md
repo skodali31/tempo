@@ -49,6 +49,13 @@ uv run mockingbird download-model
 
 # Extract, gap-fill, and smooth pose landmarks; prints the missing-keypoint rate
 uv run mockingbird pose ~/mockingbird-private/clips/shot_001.mp4 --out shot_001.npz
+
+# Compare your shots with a reference: finds shots, phases, metrics, gated
+# differences, and the DTW alignment. Accepts videos or saved .npz pose files.
+uv run mockingbird compare --user take1.mp4 take2.mp4 --ref ref.mp4 --out report.json
+
+# Dribble bounces and metrics for one clip
+uv run mockingbird dribble dribble_01.mp4
 ```
 
 ## Footage and rights

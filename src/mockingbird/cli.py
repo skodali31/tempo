@@ -26,6 +26,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--model", default=None)
     p.add_argument("--raw", action="store_true", help="skip gap filling and smoothing")
 
+    p = sub.add_parser("compare", help="compare your shots with a reference")
+    p.add_argument("--user", nargs="+", required=True, help="your clips (.mp4/.mov or .npz)")
+    p.add_argument("--ref", nargs="+", required=True, help="reference clips (.mp4/.mov or .npz)")
+    p.add_argument("--side", choices=["right", "left"], default="right", help="shooting arm")
+    p.add_argument("--hoop", nargs=2, type=float, metavar=("DX", "DY"), default=None)
+    p.add_argument("--k", type=float, default=1.0, help="gate threshold in your spreads")
+    p.add_argument("--model", default=None)
+    p.add_argument("--out", default=None, help="write the full JSON report here")
+
+    p = sub.add_parser("dribble", help="detect bounces and dribble metrics in a clip")
+    p.add_argument("clip", help=".mp4/.mov or .npz")
+    p.add_argument("--model", default=None)
+
     args = parser.parse_args(argv)
 
     if args.command == "label":
@@ -62,6 +75,53 @@ def main(argv: list[str] | None = None) -> None:
             track = clean(track)
         track.save(args.out)
         print(json.dumps(report, indent=2))
+
+    elif args.command == "compare":
+        from mockingbird.pipeline import compare, load_track
+        from mockingbird.pose import DEFAULT_MODEL_PATH
+
+        model = args.model or DEFAULT_MODEL_PATH
+        report = compare(
+            [load_track(p, model) for p in args.user],
+            [load_track(p, model) for p in args.ref],
+            side=args.side,
+            hoop_direction=args.hoop,
+            k=args.k,
+        )
+        if args.out:
+            Path(args.out).write_text(json.dumps(report, indent=2))
+        print(_summary(report))
+
+    elif args.command == "dribble":
+        from mockingbird.pipeline import analyze_dribble, load_track
+        from mockingbird.pose import DEFAULT_MODEL_PATH
+
+        result = analyze_dribble(load_track(args.clip, args.model or DEFAULT_MODEL_PATH))
+        print(json.dumps(result, indent=2))
+
+
+def _summary(report: dict) -> str:
+    lines = [
+        f"Shots found: you {report['user']['num_shots']}, "
+        f"reference {report['reference']['num_shots']}"
+    ]
+    if "error" in report:
+        return "\n".join([*lines, report["error"]])
+    lines.append("")
+    lines.append(f"{'metric':<26}{'you':>10}{'ref':>10}{'diff':>10}{'spread':>10}  flagged")
+    for g in report["gate"]:
+        sd = "n/a" if g["user_sd"] is None else f"{g['user_sd']:.3g}"
+        lines.append(
+            f"{g['metric']:<26}{g['user_mean']:>10.2f}{g['reference']:>10.2f}"
+            f"{g['diff']:>+10.2f}{sd:>10}  {'YES' if g['flagged'] else '-  ' + g['reason']}"
+        )
+    a = report["alignment"]
+    lines.append("")
+    lines.append(
+        f"Aligned shot {a['user_shot']} with reference shot {a['ref_shot']}: release gap "
+        f"{a['release_gap_frames']} frames, longest hold {a['max_hold_frames']} frames"
+    )
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":
