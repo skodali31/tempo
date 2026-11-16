@@ -96,3 +96,10 @@ def test_cli_compare_end_to_end(tmp_path, user_and_ref, capsys):
     assert "Shots found: you 6, reference 3" in printed
     assert "elbow_at_set_deg" in printed
     assert json.loads(out.read_text())["gate"]
+
+
+def test_analyze_dribble_reports_footage_problems():
+    empty = track(np.full((60, 33, 2), np.nan))
+    assert analyze_dribble(empty)["error"].startswith("no person found")
+    still = track(dribble_take(num_bounces=0)[0])
+    assert analyze_dribble(still)["error"] == "fewer than 2 bounces detected"

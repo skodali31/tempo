@@ -5,9 +5,17 @@ description = "Compare your basketball shooting and dribbling film to a referenc
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
+    "fastapi>=0.163.1",
     "mediapipe>=1.2.3",
     "numpy>=1.26",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.3",
+    "python-multipart>=0.0.33",
+    "redis>=8.1.0",
+    "rq>=3.0.0",
     "scipy>=1.17.1",
+    "sqlalchemy>=2.1.8",
+    "uvicorn[standard]>=0.54.0",
 ]
 
 [project.scripts]
@@ -15,10 +23,11 @@ mockingbird = "mockingbird.cli:main"
 
 # Add heavier dependencies when the weekend that needs them starts, e.g.
 #   Weekend 3: uv add ultralytics
-#   Weekend 7: uv add fastapi uvicorn redis rq psycopg[binary] pgvector
+#   Weekend 6: uv add pgvector  (drill-note search)
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=8",
     "ruff>=0.6",
 ]

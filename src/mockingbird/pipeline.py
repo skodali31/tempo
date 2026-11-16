@@ -54,9 +54,15 @@ def analyze_shots(
 
 
 def analyze_dribble(track: PoseTrack) -> dict:
-    bounces = bounces_from_wrists(track.xy, track.fps)
-    metrics = dribble_metrics(track.xy, bounces, track.fps) if len(bounces) >= 2 else {}
-    return {"bounces": bounces, "metrics": metrics}
+    """Bounces and dribble metrics. Problems with the footage (no person found, too few
+    bounces) come back as an ``error`` message rather than an exception."""
+    try:
+        bounces = bounces_from_wrists(track.xy, track.fps)
+    except ValueError:
+        return {"bounces": [], "metrics": {}, "error": "no person found: nose and feet not visible"}
+    if len(bounces) < 2:
+        return {"bounces": bounces, "metrics": {}, "error": "fewer than 2 bounces detected"}
+    return {"bounces": bounces, "metrics": dribble_metrics(track.xy, bounces, track.fps)}
 
 
 def representative(shots: Sequence[ShotResult]) -> int:

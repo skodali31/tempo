@@ -19,7 +19,7 @@ lined up by motion phase, and get three tips backed by measured numbers.
 ## Repo layout
 
 ```
-src/mockingbird/   pipeline package (angles, pose, ball, phases, align, metrics, gate, tips, api)
+src/mockingbird/   pipeline package; api/ holds the FastAPI service and job worker
 tests/             pytest suite
 labels/            hand labels for evaluation (CSV only, no video)
 web/               React + TypeScript front end (later)
@@ -57,6 +57,40 @@ uv run mockingbird compare --user take1.mp4 take2.mp4 --ref ref.mp4 --out report
 # Dribble bounces and metrics for one clip
 uv run mockingbird dribble dribble_01.mp4
 ```
+
+## Service
+
+A FastAPI service stores clips and runs analysis jobs: upload clips, start a job, then
+poll it for the report. Interactive docs are at `/docs`.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /clips` | Upload a video or `.npz` pose file (`role`: user/reference, `kind`: shoot/dribble) |
+| `GET /clips`, `GET /clips/{id}`, `DELETE /clips/{id}` | List, read, delete clips |
+| `GET /clips/{id}/video` | Stream the clip (supports range requests for the player) |
+| `POST /jobs/compare` | Compare user clips with reference clips |
+| `POST /jobs/dribble` | Bounces and dribble metrics for one clip |
+| `GET /jobs/{id}` | Job status, report, timing, or error |
+| `GET /stats` | Processing speed: seconds per minute of video, p95 job time |
+
+Pose extraction runs once per clip and is cached.
+
+**Full stack (Postgres + pgvector, Redis, API, worker):**
+
+```bash
+uv run mockingbird download-model   # once
+docker compose up --build           # API on http://localhost:8010 (MOCKINGBIRD_PORT to change)
+docker compose down                 # stop; add -v to also delete the database and uploads
+```
+
+**Without Docker** (SQLite, jobs run inside the API process):
+
+```bash
+uv run uvicorn mockingbird.api.app:app --reload
+```
+
+Configuration is through `MOCKINGBIRD_*` environment variables; see
+[.env.example](.env.example).
 
 ## Footage and rights
 
