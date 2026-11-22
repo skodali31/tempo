@@ -1,97 +1,95 @@
 # Tempo
 
-A small language for describing chess variants, and a compiler that turns a rules file
-into a fast move generator.
+**Invent a chess variant by writing its rules in a short text file. Tempo turns that file
+into a program that knows every legal move.**
 
-> Status: early setup. Nothing below the "Results" heading has been measured yet.
+Want knights that can also move like a king? Pieces that explode when they capture? A game
+you win by getting your king to the center? Instead of writing a chess program from
+scratch for each idea, you describe the rules and Tempo does the rest.
 
-You write a short rules file: the board size, how each piece moves, special rules like
-castling or explosions, and how the game is won. Tempo parses and checks it, gives clear
-errors, and runs it three ways: a tree-walking interpreter, a bytecode VM, and generated
-Rust that uses bitboards. Correctness is checked with perft node counts and by comparing
-legal moves against Fairy-Stockfish; speed is measured for every backend.
+> **Status:** in progress. The standard-chess engine that everything else is measured
+> against is finished and tested. The rules language comes next.
 
-Tempo isn't new: Fairy-Stockfish defines variants in a config file, and systems like Ludii
-and Ludax describe whole families of games. The point here is building the full compiler
-and measuring it.
+## What a rules file will look like
+
+The language is still being designed, so this is only a rough idea:
+
+```
+game "King of the Hill"
+board 8x8
+
+piece knight { leap (1, 2) }
+piece rook   { slide straight }
+piece king   { step any, royal }
+
+win when king reaches d4 e4 d5 e5
+```
 
 ## How it works
 
-1. **Front end.** A hand-written lexer and recursive-descent parser, semantic checks, and
-   errors that give the line, column, and a plain explanation.
-2. **IR.** One shared form that breaks every piece into leaps, slides, steps, conditions,
-   and effects.
-3. **Backends.** An interpreter (the correctness reference), a bytecode VM, and a code
-   generator that emits Rust bitboard move generation for boards of 64 squares or fewer.
-4. **Checks.** Perft against published counts, differential tests against Fairy-Stockfish
-   over random games, and a fuzzer for the compiler.
-5. **Playground.** The interpreter compiled to WebAssembly with a React + TypeScript editor
-   and a playable board.
+1. **Read the rules.** Tempo checks the file and, if something is wrong, says which line
+   and why, in plain words.
+2. **Simplify.** Every piece is broken into the same few building blocks: jumps, slides,
+   single steps, and conditions.
+3. **Run it, three ways.** The same rules can run in a simple, easy-to-check mode; a
+   faster mode; or turned into real Rust code for top speed. Comparing the three shows how
+   much each step speeds things up.
+4. **Prove it's right.** Tempo's moves are checked against known-correct move counts and
+   against [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a
+   well-tested engine that already plays many variants.
+5. **Play it.** A web page lets you edit rules and play the result in your browser.
 
-## Repo layout
+## Progress
 
-```
-crates/baseline/   hand-written standard chess move generator (speed target, second oracle)
-```
+- [x] A hand-written standard chess engine, to measure speed and correctness against
+- [ ] The rules language and helpful error messages
+- [ ] Running rules files (the simple mode)
+- [ ] The faster mode and the generated Rust code, with speed comparisons
+- [ ] Variants: King of the Hill, Antichess, and Atomic, tested against Fairy-Stockfish
+- [ ] The web playground
 
-More crates (front end, IR, backends, test harness) arrive as they're built.
+## Results so far
 
-The baseline uses bitboards, compile-time attack tables, ray-based sliding attacks, and
-make/unmake. It generates pseudo-legal moves and drops any that leave the king in check.
+| What | Result |
+|---|---|
+| Correct moves | All 6 standard test positions match their published move counts exactly, about 594 million positions in total |
+| Agrees with another engine | Same move counts as [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions from random games |
+| Speed | About 63 million positions per second on an Apple M1, using one core |
 
-## Setup
+More numbers will be added as each part is built, including how close the generated code
+gets to the hand-written engine's speed.
 
-Requires [Rust](https://rustup.rs/) (stable; `rust-toolchain.toml` picks the version).
+## Try it
+
+You need [Rust](https://rustup.rs/). Then, from this folder:
 
 ```bash
-cargo test --workspace
-cargo clippy --workspace --all-targets
-cargo fmt --all
-```
+# Run all the tests
+cargo test
 
-## Usage
-
-```bash
-# Perft from the start position, or any FEN; --divide splits the count by first move
+# Count every possible sequence of 5 moves from the starting position
 cargo run --release --bin perft -- 5
-cargo run --release --bin perft -- --fen "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1" --divide 4
 
-# Check every reference position at full depth and report nodes per second
+# Check all the test positions and measure speed
 cargo run --release --bin perft -- bench
-
-# The deep perft tests (about 600 million nodes)
-cargo test --release -- --ignored
 ```
 
-## Results
-
-Only numbers that were actually measured, on one stated machine.
-
-| Metric | How it's measured | Result |
-|---|---|---|
-| Perft correctness | Node counts vs published values for the reference positions | Baseline: all 6 Chess Programming Wiki positions match at depth 5–6 (593,631,134 nodes). Interpreter and generated code: TBD |
-| Differential agreement | Positions compared with Fairy-Stockfish per variant; disagreements sorted into Tempo bugs, table errors, real rule differences | TBD |
-| Backend speed | Perft nodes/s: interpreter, VM, generated code, hand-written baseline | Baseline: 62.6 M nodes/s (median of 3 `perft bench` runs, Apple M1, one thread, bulk counting at the last ply). Others: TBD |
-| Speedup ratios | Generated vs interpreter; generated vs hand-written | TBD |
-| Compile time and code size | Seconds to compile a rules file; lines of generated code per variant | TBD |
-| Fuzz results | Rules files run, crashes (target 0), clear errors | TBD |
-| Error quality | Share of 20 broken files where the error points to the right line and names the problem | TBD |
-| Rules size | Lines of Tempo per variant vs a hand-written version | TBD |
-| Playground load | WebAssembly bundle size; time from editing a rule to a playable game | TBD |
-| Regression gate | Whether CI fails a commit that breaks perft or slows generated code | TBD |
-
-Bulk counting means perft returns the size of the move list at depth 1 instead of playing
-each move, which is the usual way perft speed is reported.
+Counting move sequences like this is called **perft**. Chess programmers use it to test
+move generators, since a single wrong move changes the total.
 
 ## Limits
 
-- The bitboard backend handles boards of up to 64 squares.
-- Perft and the differential tests check move generation, not full game rules (repetition,
-  the fifty-move rule, insufficient material).
-- Only the variants encoded so far are supported.
-- It's a move generator, not a playing engine, unless a search is added.
+- Boards can have at most 64 squares (8×8 or smaller) for the fastest mode.
+- Tempo checks which moves are legal. It doesn't handle draws by repetition or the
+  fifty-move rule.
+- It can't play well on its own yet. It knows the moves but not which ones are good.
 
-## Licensing notes
+## Related work
 
-Fairy-Stockfish is GPLv3. Tempo runs it as a separate reference program and compares
-outputs; none of its code is copied here.
+Tempo isn't the first tool of its kind. Fairy-Stockfish lets you define variants in a
+settings file, and research systems like [Ludii](https://ludii.games/) describe whole
+families of board games. Tempo is a ground-up build of the full pipeline, with every
+part measured.
+
+Fairy-Stockfish is only run as a separate program to compare results. None of its code is
+included here.
