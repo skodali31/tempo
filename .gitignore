@@ -1,38 +1,17 @@
-# --- Footage and rights-restricted data: never commit ---
-# Keep pro reference clips OUTSIDE this repo entirely (e.g. ~/mockingbird-private/).
-# These patterns are a second line of defense.
-data/
-private/
-clips/
-*.mp4
-*.mov
-*.m4v
-*.avi
-*.mkv
-*.webm
+# Rust
+/target/
+**/*.rs.bk
 
-# Model weights and training runs
-*.pt
-*.onnx
-*.mlpackage
-*.task
-models/
-runs/
-weights/
+# Generated move generators (compiler output)
+/generated/
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-.pytest_cache/
-.ruff_cache/
-*.egg-info/
-build/
-dist/
-
-# Node / web
+# Playground
 node_modules/
 web/dist/
+pkg/
+
+# Reference engine binaries (Fairy-Stockfish runs as a separate program)
+/engines/
 
 # Env and secrets
 .env
