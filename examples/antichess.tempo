@@ -1,0 +1,26 @@
+# Antichess: lose all your pieces (or get stuck) to win. Captures are forced, and the
+# king is an ordinary piece, so there's no check and no castling.
+
+game "Antichess"
+board 8 by 8
+
+piece pawn P {
+  step forward quiet
+  step forward 2 quiet from rank 2
+  step forward-diagonal capture
+  promote on rank 8 to queen rook bishop knight king
+}
+
+piece knight N { leap (1, 2) }
+piece bishop B { slide diagonal }
+piece rook   R { slide orthogonal }
+piece queen  Q { slide all }
+piece king   K { step all }
+
+setup "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+
+rule en-passant
+rule forced-captures
+
+# The player with no legal moves left wins.
+win by no-moves

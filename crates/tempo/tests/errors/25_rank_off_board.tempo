@@ -1,0 +1,9 @@
+# expect line 5: there's no rank 9 on this board
+game "Far"
+board 8 by 8
+piece pawn P {
+  step forward 2 quiet from rank 9
+}
+piece king K { step all royal }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

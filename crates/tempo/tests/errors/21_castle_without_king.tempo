@@ -1,0 +1,8 @@
+# expect line 7: castling needs White's royal piece on e1 at the start, but it's empty
+game "Castle"
+board 8 by 8
+piece king K { step all royal }
+piece rook R { slide orthogonal }
+setup "k7/8/8/8/8/8/8/K6R"
+castle kingside king e1 g1 rook h1 f1
+win by checkmate

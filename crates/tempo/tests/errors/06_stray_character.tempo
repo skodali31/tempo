@@ -1,0 +1,3 @@
+# expect line 3: unexpected character '@'
+game "Odd"
+board 8 @ 8

@@ -1,0 +1,6 @@
+# expect line 5: this rank of the setup is 9 squares wide, but the board is 8
+game "Wide"
+board 8 by 8
+piece king K { step all royal }
+setup "k7/8/8/8/9/8/8/K7"
+win by checkmate

@@ -1,0 +1,7 @@
+# expect line 7: 'z9' isn't a square
+game "Hill"
+board 8 by 8
+piece king K { step all royal }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate
+win by reaching d4 e4 z9 with king

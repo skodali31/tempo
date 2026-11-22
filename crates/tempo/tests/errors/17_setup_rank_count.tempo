@@ -1,0 +1,6 @@
+# expect line 5: the setup has 7 ranks, but the board has 8
+game "Short"
+board 8 by 8
+piece king K { step all royal }
+setup "k7/8/8/8/8/8/K7"
+win by checkmate

@@ -1,4 +1,4 @@
-//! Hand-written standard chess move generator (Weekend 1).
+//! Hand-written standard chess move generator.
 //!
 //! This crate is the speed target Tempo's generated code is measured against, and a second
 //! oracle next to Fairy-Stockfish: bitboards, legal move generation, make/unmake, and perft.

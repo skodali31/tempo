@@ -1,0 +1,7 @@
+# expect line 5: a leap must move at least one square
+game "Stuck"
+board 8 by 8
+piece king K { step all royal }
+piece blob B { leap (0, 0) }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

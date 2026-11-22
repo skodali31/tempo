@@ -1,0 +1,7 @@
+# expect line 5: there's already a piece called 'king'
+game "Twins"
+board 8 by 8
+piece king K { step all royal }
+piece king Q { slide all }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

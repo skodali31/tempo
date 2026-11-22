@@ -1,0 +1,7 @@
+# expect line 6: did you mean 'en-passant'?
+game "Rules"
+board 8 by 8
+piece king K { step all royal }
+setup "k7/8/8/8/8/8/8/K7"
+rule en-pasant
+win by checkmate

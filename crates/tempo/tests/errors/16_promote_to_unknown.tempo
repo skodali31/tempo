@@ -1,0 +1,11 @@
+# expect line 6: there's no piece called 'qeen'
+game "Promote"
+board 8 by 8
+piece pawn P {
+  step forward
+  promote on rank 8 to qeen
+}
+piece queen Q { slide all }
+piece king K { step all royal }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

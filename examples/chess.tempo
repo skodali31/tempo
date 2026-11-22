@@ -1,0 +1,35 @@
+# Standard chess, written in Tempo.
+# Directions and ranks are counted from each player's own side, so "forward" means
+# up the board for White and down the board for Black.
+
+game "Chess"
+board 8 by 8
+
+piece pawn P {
+  step forward quiet
+  step forward 2 quiet from rank 2
+  step forward-diagonal capture
+  promote on rank 8 to queen rook bishop knight
+}
+
+piece knight N { leap (1, 2) }
+piece bishop B { slide diagonal }
+piece rook   R { slide orthogonal }
+piece queen  Q { slide all }
+
+piece king K {
+  step all
+  royal
+}
+
+# Capital letters are White, small letters are Black, numbers are empty squares.
+setup "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+
+# Written from White's side; Black castles the same way on its own side.
+castle kingside  king e1 g1 rook h1 f1
+castle queenside king e1 c1 rook a1 d1
+
+rule en-passant
+
+win by checkmate
+draw by stalemate

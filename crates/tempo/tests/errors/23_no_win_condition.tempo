@@ -1,0 +1,5 @@
+# expect line 1: this file has no 'win' line
+game "Endless"
+board 8 by 8
+piece king K { step all royal }
+setup "k7/8/8/8/8/8/8/K7"

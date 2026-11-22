@@ -1,0 +1,6 @@
+# expect line 5: did you mean 'diagonal'?
+game "Typo"
+board 8 by 8
+piece bishop B {
+  slide diagnol
+}

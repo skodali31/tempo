@@ -1,0 +1,4 @@
+# expect line 4: did you mean 'piece'?
+game "Typo"
+board 8 by 8
+peice knight N { leap (1, 2) }

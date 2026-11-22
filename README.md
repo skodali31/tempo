@@ -7,22 +7,48 @@ Want knights that can also move like a king? Pieces that explode when they captu
 you win by getting your king to the center? Instead of writing a chess program from
 scratch for each idea, you describe the rules and Tempo does the rest.
 
-> **Status:** in progress. The standard-chess engine that everything else is measured
-> against is finished and tested. The rules language comes next.
+> **Status:** in progress. Tempo can read and check rules files and explain any mistakes.
+> Running them comes next.
 
-## What a rules file will look like
+## What a rules file looks like
 
-The language is still being designed, so this is only a rough idea:
+Here's most of [King of the Hill](examples/king_of_the_hill.tempo), which is chess plus
+one extra way to win:
 
 ```
 game "King of the Hill"
-board 8x8
+board 8 by 8
 
-piece knight { leap (1, 2) }
-piece rook   { slide straight }
-piece king   { step any, royal }
+piece pawn P {
+  step forward quiet
+  step forward 2 quiet from rank 2
+  step forward-diagonal capture
+  promote on rank 8 to queen rook bishop knight
+}
+piece knight N { leap (1, 2) }
+piece queen  Q { slide all }
+piece king   K { step all royal }
 
-win when king reaches d4 e4 d5 e5
+setup "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+castle kingside king e1 g1 rook h1 f1
+
+win by checkmate
+win by reaching d4 e4 d5 e5 with king
+```
+
+The [language guide](docs/language.md) explains every line. There are full examples for
+[chess](examples/chess.tempo), [Antichess](examples/antichess.tempo), and
+[Atomic chess](examples/atomic.tempo) too.
+
+If something's wrong, Tempo says where and suggests a fix:
+
+```
+error: expected a direction, found 'diagnol'
+ --> bishop.tempo:5:9
+  |
+5 |   slide diagnol
+  |         ^^^^^^^
+  = help: did you mean 'diagonal'?
 ```
 
 ## How it works
@@ -42,7 +68,7 @@ win when king reaches d4 e4 d5 e5
 ## Progress
 
 - [x] A hand-written standard chess engine, to measure speed and correctness against
-- [ ] The rules language and helpful error messages
+- [x] The rules language and helpful error messages
 - [ ] Running rules files (the simple mode)
 - [ ] The faster mode and the generated Rust code, with speed comparisons
 - [ ] Variants: King of the Hill, Antichess, and Atomic, tested against Fairy-Stockfish
@@ -55,6 +81,7 @@ win when king reaches d4 e4 d5 e5
 | Correct moves | All 6 standard test positions match their published move counts exactly, about 594 million positions in total |
 | Agrees with another engine | Same move counts as [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions from random games |
 | Speed | About 63 million positions per second on an Apple M1, using one core |
+| Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
 
 More numbers will be added as each part is built, including how close the generated code
 gets to the hand-written engine's speed.
@@ -66,6 +93,9 @@ You need [Rust](https://rustup.rs/). Then, from this folder:
 ```bash
 # Run all the tests
 cargo test
+
+# Check a rules file
+cargo run --bin tempo -- check examples/chess.tempo
 
 # Count every possible sequence of 5 moves from the starting position
 cargo run --release --bin perft -- 5

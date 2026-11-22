@@ -1,0 +1,7 @@
+# expect line 5: piece 'statue' has no moves
+game "Still"
+board 8 by 8
+piece king K { step all royal }
+piece statue S { royal }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

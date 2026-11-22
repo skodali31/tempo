@@ -1,0 +1,3 @@
+# expect line 3: write it like 'board 8 by 8'
+game "Shape"
+board 8 8

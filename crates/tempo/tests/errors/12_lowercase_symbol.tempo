@@ -1,0 +1,6 @@
+# expect line 4: a piece's symbol must be one capital letter
+game "Small"
+board 8 by 8
+piece king k { step all royal }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

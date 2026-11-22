@@ -1,0 +1,8 @@
+# expect line 6: add '}' after the piece's last move
+game "Unclosed"
+board 8 by 8
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate
+piece king K {
+  step all
+  royal

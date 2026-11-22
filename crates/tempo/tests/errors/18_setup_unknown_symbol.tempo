@@ -1,0 +1,6 @@
+# expect line 5: 'x' in the setup isn't the symbol of any piece
+game "Mystery"
+board 8 by 8
+piece king K { step all royal }
+setup "k6x/8/8/8/8/8/8/K7"
+win by checkmate

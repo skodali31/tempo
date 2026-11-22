@@ -1,0 +1,34 @@
+# Atomic chess: every capture sets off an explosion that destroys the capturing piece and
+# every piece next to it, except pawns. Blow up the enemy king to win.
+
+game "Atomic"
+board 8 by 8
+
+piece pawn P {
+  step forward quiet
+  step forward 2 quiet from rank 2
+  step forward-diagonal capture
+  promote on rank 8 to queen rook bishop knight
+}
+
+piece knight N { leap (1, 2) }
+piece bishop B { slide diagonal }
+piece rook   R { slide orthogonal }
+piece queen  Q { slide all }
+
+piece king K {
+  step all
+  royal
+}
+
+setup "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+
+castle kingside  king e1 g1 rook h1 f1
+castle queenside king e1 c1 rook a1 d1
+
+rule en-passant
+rule explosions radius 1 spare pawn
+
+win by checkmate
+win by capturing king
+draw by stalemate

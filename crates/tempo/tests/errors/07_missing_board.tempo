@@ -1,0 +1,5 @@
+# expect line 1: this file has no 'board' line
+game "No board"
+piece king K { step all royal }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

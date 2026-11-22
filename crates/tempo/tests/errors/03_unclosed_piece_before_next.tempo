@@ -1,0 +1,7 @@
+# expect line 4: piece 'knight' is missing its closing '}'
+game "Unclosed"
+board 8 by 8
+piece knight N {
+  leap (1, 2)
+
+piece king K { step all royal }

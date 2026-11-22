@@ -1,0 +1,6 @@
+# expect line 6: 'win by checkmate' needs a royal piece
+game "No king"
+board 8 by 8
+piece king K { step all }
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate

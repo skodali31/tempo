@@ -1,0 +1,9 @@
+# expect line 5: a move can't be both 'quiet' and 'capture'
+game "Both"
+board 8 by 8
+piece king K {
+  step all quiet capture
+  royal
+}
+setup "k7/8/8/8/8/8/8/K7"
+win by checkmate
