@@ -75,8 +75,3 @@ Only numbers that were actually measured, on one stated machine.
 
 Fairy-Stockfish is GPLv3. Tempo runs it as a separate reference program and compares
 outputs; none of its code is copied here.
-
-## How AI-generated code was verified
-
-Kept up to date during the build: which parts I wrote by hand, which were AI-assisted,
-and how each was checked (perft, differential tests, fuzzing, manual review).
