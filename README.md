@@ -36,6 +36,9 @@ crates/baseline/   hand-written standard chess move generator (speed target, sec
 
 More crates (front end, IR, backends, test harness) arrive as they're built.
 
+The baseline uses bitboards, compile-time attack tables, ray-based sliding attacks, and
+make/unmake. It generates pseudo-legal moves and drops any that leave the king in check.
+
 ## Setup
 
 Requires [Rust](https://rustup.rs/) (stable; `rust-toolchain.toml` picks the version).
@@ -46,15 +49,29 @@ cargo clippy --workspace --all-targets
 cargo fmt --all
 ```
 
+## Usage
+
+```bash
+# Perft from the start position, or any FEN; --divide splits the count by first move
+cargo run --release --bin perft -- 5
+cargo run --release --bin perft -- --fen "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1" --divide 4
+
+# Check every reference position at full depth and report nodes per second
+cargo run --release --bin perft -- bench
+
+# The deep perft tests (about 600 million nodes)
+cargo test --release -- --ignored
+```
+
 ## Results
 
 Only numbers that were actually measured, on one stated machine.
 
 | Metric | How it's measured | Result |
 |---|---|---|
-| Perft correctness | Node counts vs published values for the reference positions | TBD |
+| Perft correctness | Node counts vs published values for the reference positions | Baseline: all 6 Chess Programming Wiki positions match at depth 5–6 (593,631,134 nodes). Interpreter and generated code: TBD |
 | Differential agreement | Positions compared with Fairy-Stockfish per variant; disagreements sorted into Tempo bugs, table errors, real rule differences | TBD |
-| Backend speed | Perft nodes/s: interpreter, VM, generated code, hand-written baseline | TBD |
+| Backend speed | Perft nodes/s: interpreter, VM, generated code, hand-written baseline | Baseline: 62.6 M nodes/s (median of 3 `perft bench` runs, Apple M1, one thread, bulk counting at the last ply). Others: TBD |
 | Speedup ratios | Generated vs interpreter; generated vs hand-written | TBD |
 | Compile time and code size | Seconds to compile a rules file; lines of generated code per variant | TBD |
 | Fuzz results | Rules files run, crashes (target 0), clear errors | TBD |
@@ -62,6 +79,9 @@ Only numbers that were actually measured, on one stated machine.
 | Rules size | Lines of Tempo per variant vs a hand-written version | TBD |
 | Playground load | WebAssembly bundle size; time from editing a rule to a playable game | TBD |
 | Regression gate | Whether CI fails a commit that breaks perft or slows generated code | TBD |
+
+Bulk counting means perft returns the size of the move list at depth 1 instead of playing
+each move, which is the usual way perft speed is reported.
 
 ## Limits
 

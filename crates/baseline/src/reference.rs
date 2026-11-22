@@ -1,9 +1,9 @@
 //! Published perft node counts for standard chess.
 //!
 //! Source: the Chess Programming Wiki "Perft Results" page
-//! (<https://www.chessprogramming.org/Perft_Results>). Re-check each value against that
-//! page before trusting it: reference tables can contain errors, which is why Tempo also
-//! compares against Fairy-Stockfish.
+//! (<https://www.chessprogramming.org/Perft_Results>). Reference tables can contain
+//! errors, which is why Tempo also compares against independent engines. The shallow
+//! depths here (up to about 700k nodes per position) were cross-checked with python-chess.
 
 /// A position with its published node counts. `nodes[d - 1]` is perft at depth `d`.
 #[derive(Debug, Clone, Copy)]
@@ -41,7 +41,7 @@ pub const POSITIONS: &[PerftCase] = &[
     },
     PerftCase {
         name: "position6",
-        fen: "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P3/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
+        fen: "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
         nodes: &[46, 2_079, 89_890, 3_894_594, 164_075_551],
     },
 ];

@@ -21,3 +21,7 @@ panic = "abort"
 
 [profile.bench]
 inherits = "release"
+
+[profile.test]
+# Perft tests walk millions of nodes; unoptimized they take minutes.
+opt-level = 3
