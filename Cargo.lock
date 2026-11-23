@@ -12,3 +12,10 @@ dependencies = [
 [[package]]
 name = "tempo-baseline"
 version = "0.1.0"
+
+[[package]]
+name = "tempo-native"
+version = "0.1.0"
+dependencies = [
+ "tempo",
+]
