@@ -1,39 +1,53 @@
 //! The `tempo` command.
 //!
-//!   tempo check FILE...   check rules files and report any problems
+//!   tempo check FILE...                          check rules files and report problems
+//!   tempo perft FILE DEPTH [--fen FEN] [--divide] count move sequences with the interpreter
 
 use std::process::ExitCode;
+use std::time::Instant;
 
-const USAGE: &str = "usage: tempo check FILE...";
+const USAGE: &str = "usage:
+  tempo check FILE...                           check rules files and report any problems
+  tempo perft FILE DEPTH [--fen FEN] [--divide] count move sequences to DEPTH";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.split_first() {
+    let ok = match args.split_first() {
         Some((cmd, files)) if cmd == "check" && !files.is_empty() => {
-            let mut ok = true;
-            for path in files {
-                ok &= check_file(path);
-            }
-            if ok {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
+            // Check every file, even after one fails.
+            let results: Vec<bool> = files.iter().map(|path| check_file(path)).collect();
+            results.into_iter().all(|ok| ok)
         }
+        Some((cmd, rest)) if cmd == "perft" => perft(rest),
         _ => {
             eprintln!("{USAGE}");
-            ExitCode::FAILURE
+            false
         }
+    };
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 
+fn read(path: &str) -> Option<String> {
+    std::fs::read_to_string(path)
+        .map_err(|e| eprintln!("error: can't read {path}: {e}"))
+        .ok()
+}
+
+fn report(path: &str, source: &str, errors: &[tempo::Diagnostic]) {
+    for e in errors {
+        eprintln!("{}\n", e.render(source, path));
+    }
+    let s = if errors.len() == 1 { "" } else { "s" };
+    eprintln!("{path}: {} problem{s}", errors.len());
+}
+
 fn check_file(path: &str) -> bool {
-    let source = match std::fs::read_to_string(path) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("error: can't read {path}: {e}");
-            return false;
-        }
+    let Some(source) = read(path) else {
+        return false;
     };
     match tempo::compile(&source) {
         Ok(rules) => {
@@ -47,12 +61,71 @@ fn check_file(path: &str) -> bool {
             true
         }
         Err(errors) => {
-            for e in &errors {
-                eprintln!("{}\n", e.render(&source, path));
-            }
-            let s = if errors.len() == 1 { "" } else { "s" };
-            eprintln!("{path}: {} problem{s}", errors.len());
+            report(path, &source, &errors);
             false
         }
     }
+}
+
+fn perft(args: &[String]) -> bool {
+    let (mut path, mut depth, mut fen, mut divide) = (None, None, None, false);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--fen" => fen = it.next().cloned(),
+            "--divide" => divide = true,
+            other if path.is_none() => path = Some(other.to_string()),
+            other => match other.parse::<u32>() {
+                Ok(d) => depth = Some(d),
+                Err(_) => {
+                    eprintln!("unknown argument '{other}'\n{USAGE}");
+                    return false;
+                }
+            },
+        }
+    }
+    let (Some(path), Some(depth)) = (path, depth) else {
+        eprintln!("{USAGE}");
+        return false;
+    };
+    let Some(source) = read(&path) else {
+        return false;
+    };
+    let game = match tempo::load(&source) {
+        Ok(game) => game,
+        Err(errors) => {
+            report(&path, &source, &errors);
+            return false;
+        }
+    };
+    let pos = match &fen {
+        Some(f) => match game.position_from_fen(f) {
+            Ok(pos) => pos,
+            Err(e) => {
+                eprintln!("error: invalid FEN: {e}");
+                return false;
+            }
+        },
+        None => game.start_position(),
+    };
+
+    let start = Instant::now();
+    let nodes = if divide && depth > 0 {
+        let mut total = 0;
+        for m in game.legal_moves(&pos) {
+            let n = game.perft(&game.make(&pos, &m), depth - 1);
+            println!("{}: {n}", game.move_name(&m));
+            total += n;
+        }
+        println!();
+        total
+    } else {
+        game.perft(&pos, depth)
+    };
+    let secs = start.elapsed().as_secs_f64();
+    println!(
+        "nodes {nodes}  time {secs:.3}s  {:.2} Mnodes/s",
+        nodes as f64 / secs / 1e6
+    );
+    true
 }
