@@ -8,7 +8,7 @@ you win by getting your king to the center? Instead of writing a chess program f
 scratch for each idea, you describe the rules and Tempo does the rest.
 
 > **Status:** in progress. Tempo can read a rules file and generate every legal move from
-> it. The faster modes come next.
+> it, in a simple mode and a faster one. Turning rules into Rust code comes next.
 
 ## What a rules file looks like
 
@@ -70,7 +70,8 @@ error: expected a direction, found 'diagnol'
 - [x] A hand-written standard chess engine, to measure speed and correctness against
 - [x] The rules language and helpful error messages
 - [x] Running rules files (the simple mode)
-- [ ] The faster mode and the generated Rust code, with speed comparisons
+- [x] The faster mode
+- [ ] Turning rules into Rust code, with speed comparisons across all three
 - [ ] Variants: King of the Hill, Antichess, and Atomic, tested against Fairy-Stockfish
 - [ ] The web playground
 
@@ -93,6 +94,15 @@ error: expected a direction, found 'diagnol'
 | Speed | About 3.3 million positions per second, roughly 19 times slower than the hand-written engine. The faster modes aim to close that gap |
 | Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
 
+**Tempo running [chess.tempo](examples/chess.tempo)** in the faster mode, which compiles
+each piece's moves into a short list of instructions for a small virtual machine:
+
+| What | Result |
+|---|---|
+| Correct moves | All 6 standard test positions match their published counts, up to 200 million positions each |
+| Agrees with the simple mode | Exactly the same legal moves and the same resulting position after every move of 300 random chess games, plus 100 games each of King of the Hill, Antichess, and Atomic |
+| Speed | About 29 million positions per second: roughly 9 times faster than the simple mode, and about 2 times slower than the hand-written engine |
+
 ## Try it
 
 You need [Rust](https://rustup.rs/). Then, from this folder:
@@ -104,8 +114,11 @@ cargo test
 # Check a rules file
 cargo run --bin tempo -- check examples/chess.tempo
 
-# Count every possible sequence of 4 moves in a rules file's game
-cargo run --release --bin tempo -- perft examples/chess.tempo 4
+# Count every possible sequence of 5 moves in a rules file's game
+cargo run --release --bin tempo -- perft examples/chess.tempo 5
+
+# The same in the simple mode, to compare speed
+cargo run --release --bin tempo -- perft examples/chess.tempo 5 --mode interp
 
 # The same with the hand-written engine, and its speed test on all the test positions
 cargo run --release --bin perft -- 5
