@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "tempo"
 version = "0.1.0"
+dependencies = [
+ "tempo-baseline",
+]
 
 [[package]]
 name = "tempo-baseline"

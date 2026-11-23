@@ -8,3 +8,7 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# The hand-written engine is the second oracle for the interpreter's moves.
+tempo-baseline = { path = "../baseline" }
