@@ -65,6 +65,8 @@ error: expected a direction, found 'diagnol'
    against [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a
    well-tested engine that already plays many variants.
 5. **Play it.** A web page lets you edit rules and play the result in your browser.
+   Beginners can build rules from drag-and-drop blocks instead of typing, Scratch-style,
+   and see the text version of the file fill in as they go.
 
 ## Progress
 
@@ -74,7 +76,7 @@ error: expected a direction, found 'diagnol'
 - [x] The faster mode
 - [x] Turning rules into Rust code, with speed comparisons across all three
 - [ ] Variants: King of the Hill, Antichess, and Atomic, tested against Fairy-Stockfish
-- [ ] The web playground
+- [ ] The web playground, with a block-based beginner mode
 
 ## Results so far
 
