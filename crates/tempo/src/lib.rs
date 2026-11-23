@@ -8,12 +8,14 @@
 //! 4. [`ir`] lowers the rules into simple move atoms that every backend runs.
 //! 5. [`interp`] generates moves from the atoms, simply and slowly.
 //! 6. [`vm`] compiles the atoms into instructions for a faster virtual machine.
+//! 7. [`codegen`] turns the atoms into standalone Rust source, the fastest mode.
 //!
 //! Any problem in steps 1 to 3 comes back as a [`Diagnostic`] pointing at the exact line
 //! and column.
 
 pub mod ast;
 pub mod check;
+pub mod codegen;
 pub mod diagnostic;
 pub mod interp;
 pub mod ir;
