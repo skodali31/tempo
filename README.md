@@ -7,8 +7,8 @@ Want knights that can also move like a king? Pieces that explode when they captu
 you win by getting your king to the center? Instead of writing a chess program from
 scratch for each idea, you describe the rules and Tempo does the rest.
 
-> **Status:** in progress. Tempo can read and check rules files and explain any mistakes.
-> Running them comes next.
+> **Status:** in progress. Tempo can read a rules file and generate every legal move from
+> it. The faster modes come next.
 
 ## What a rules file looks like
 
@@ -69,22 +69,29 @@ error: expected a direction, found 'diagnol'
 
 - [x] A hand-written standard chess engine, to measure speed and correctness against
 - [x] The rules language and helpful error messages
-- [ ] Running rules files (the simple mode)
+- [x] Running rules files (the simple mode)
 - [ ] The faster mode and the generated Rust code, with speed comparisons
 - [ ] Variants: King of the Hill, Antichess, and Atomic, tested against Fairy-Stockfish
 - [ ] The web playground
 
 ## Results so far
 
+**The hand-written chess engine** (the yardstick):
+
 | What | Result |
 |---|---|
 | Correct moves | All 6 standard test positions match their published move counts exactly, about 594 million positions in total |
 | Agrees with another engine | Same move counts as [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions from random games |
 | Speed | About 63 million positions per second on an Apple M1, using one core |
-| Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
 
-More numbers will be added as each part is built, including how close the generated code
-gets to the hand-written engine's speed.
+**Tempo running [chess.tempo](examples/chess.tempo)** in the simple mode:
+
+| What | Result |
+|---|---|
+| Correct moves | All 6 standard test positions match their published counts, up to 20 million positions each |
+| Agrees with the hand-written engine | Exactly the same legal moves in every position of 300 random games (over 10,000 positions) |
+| Speed | About 3.3 million positions per second, roughly 19 times slower than the hand-written engine. The faster modes aim to close that gap |
+| Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
 
 ## Try it
 
@@ -97,10 +104,11 @@ cargo test
 # Check a rules file
 cargo run --bin tempo -- check examples/chess.tempo
 
-# Count every possible sequence of 5 moves from the starting position
-cargo run --release --bin perft -- 5
+# Count every possible sequence of 4 moves in a rules file's game
+cargo run --release --bin tempo -- perft examples/chess.tempo 4
 
-# Check all the test positions and measure speed
+# The same with the hand-written engine, and its speed test on all the test positions
+cargo run --release --bin perft -- 5
 cargo run --release --bin perft -- bench
 ```
 
