@@ -9,6 +9,11 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[dev-dependencies]
+# The tests compare generated code with the interpreter and the published counts.
+tempo = { path = "../tempo" }
+tempo-baseline = { path = "../baseline" }
+
 [build-dependencies]
 # The build script runs the code generator on each example game.
 tempo = { path = "../tempo" }

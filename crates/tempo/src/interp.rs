@@ -60,6 +60,17 @@ impl Position {
     pub fn at(&self, sq: Sq) -> Option<(Side, u8)> {
         self.cells[sq as usize]
     }
+
+    /// Castling rights: bit `2 * castle + side` is set while that side may castle that way.
+    pub fn castling_rights(&self) -> u32 {
+        self.castling
+    }
+
+    /// The square capturable en passant, the square of the piece that would be taken,
+    /// and that piece's kind.
+    pub fn en_passant(&self) -> Option<(Sq, Sq, u8)> {
+        self.ep.map(|ep| (ep.square, ep.captured, ep.piece))
+    }
 }
 
 impl Program {
