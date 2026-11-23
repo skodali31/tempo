@@ -1,6 +1,7 @@
 //! The `tempo` command.
 //!
 //!   tempo check FILE...                          check rules files and report problems
+//!   tempo gen FILE [-o OUT]                      turn a rules file into Rust code
 //!   tempo perft FILE DEPTH [--fen FEN] [--divide] [--mode vm|interp]
 //!                                                count move sequences
 
@@ -9,6 +10,8 @@ use std::time::Instant;
 
 const USAGE: &str = "usage:
   tempo check FILE...                           check rules files and report any problems
+  tempo gen FILE [-o OUT]                       turn a rules file into Rust code (printed,
+                                                or written to OUT)
   tempo perft FILE DEPTH [--fen FEN] [--divide] [--mode vm|interp]
                                                 count move sequences to DEPTH
                                                 (vm is the faster mode and the default)";
@@ -22,6 +25,7 @@ fn main() -> ExitCode {
             results.into_iter().all(|ok| ok)
         }
         Some((cmd, rest)) if cmd == "perft" => perft(rest),
+        Some((cmd, rest)) if cmd == "gen" => generate(rest),
         _ => {
             eprintln!("{USAGE}");
             false
@@ -67,6 +71,50 @@ fn check_file(path: &str) -> bool {
             report(path, &source, &errors);
             false
         }
+    }
+}
+
+fn generate(args: &[String]) -> bool {
+    let (path, out) = match args {
+        [path] => (path, None),
+        [path, flag, out] if flag == "-o" => (path, Some(out)),
+        _ => {
+            eprintln!("{USAGE}");
+            return false;
+        }
+    };
+    let Some(source) = read(path) else {
+        return false;
+    };
+    let game = match tempo::load(&source) {
+        Ok(game) => game,
+        Err(errors) => {
+            report(path, &source, &errors);
+            return false;
+        }
+    };
+    let code = match tempo::codegen::generate(&game) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return false;
+        }
+    };
+    match out {
+        None => {
+            print!("{code}");
+            true
+        }
+        Some(out) => match std::fs::write(out, code) {
+            Ok(()) => {
+                eprintln!("wrote {out}");
+                true
+            }
+            Err(e) => {
+                eprintln!("error: can't write {out}: {e}");
+                false
+            }
+        },
     }
 }
 
