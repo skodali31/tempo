@@ -37,19 +37,19 @@ pub struct Move {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct EnPassant {
-    square: Sq,
-    captured: Sq,
-    piece: u8,
+pub(crate) struct EnPassant {
+    pub(crate) square: Sq,
+    pub(crate) captured: Sq,
+    pub(crate) piece: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Position {
-    cells: [Option<(Side, u8)>; CELLS],
-    side: Side,
+    pub(crate) cells: [Option<(Side, u8)>; CELLS],
+    pub(crate) side: Side,
     /// Bit `2 * castle + side` is set while that side may still castle that way.
-    castling: u32,
-    ep: Option<EnPassant>,
+    pub(crate) castling: u32,
+    pub(crate) ep: Option<EnPassant>,
 }
 
 impl Position {

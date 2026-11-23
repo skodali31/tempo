@@ -6,7 +6,8 @@
 //! 2. [`parser`] builds a syntax tree ([`ast`]) that mirrors the file.
 //! 3. [`check`] makes sure the rules make sense and produces [`check::Rules`].
 //! 4. [`ir`] lowers the rules into simple move atoms that every backend runs.
-//! 5. [`interp`] generates moves from the atoms.
+//! 5. [`interp`] generates moves from the atoms, simply and slowly.
+//! 6. [`vm`] compiles the atoms into instructions for a faster virtual machine.
 //!
 //! Any problem in steps 1 to 3 comes back as a [`Diagnostic`] pointing at the exact line
 //! and column.
@@ -18,10 +19,12 @@ pub mod interp;
 pub mod ir;
 pub mod lexer;
 pub mod parser;
+pub mod vm;
 
 pub use check::Rules;
 pub use diagnostic::Diagnostic;
 pub use ir::Program;
+pub use vm::Vm;
 
 /// Parses and checks a rules file. On failure, returns every problem found, in order.
 pub fn compile(source: &str) -> Result<Rules, Vec<Diagnostic>> {
