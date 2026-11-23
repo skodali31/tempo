@@ -1,14 +1,17 @@
 //! The `tempo` command.
 //!
 //!   tempo check FILE...                          check rules files and report problems
-//!   tempo perft FILE DEPTH [--fen FEN] [--divide] count move sequences with the interpreter
+//!   tempo perft FILE DEPTH [--fen FEN] [--divide] [--mode vm|interp]
+//!                                                count move sequences
 
 use std::process::ExitCode;
 use std::time::Instant;
 
 const USAGE: &str = "usage:
   tempo check FILE...                           check rules files and report any problems
-  tempo perft FILE DEPTH [--fen FEN] [--divide] count move sequences to DEPTH";
+  tempo perft FILE DEPTH [--fen FEN] [--divide] [--mode vm|interp]
+                                                count move sequences to DEPTH
+                                                (vm is the faster mode and the default)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -69,11 +72,13 @@ fn check_file(path: &str) -> bool {
 
 fn perft(args: &[String]) -> bool {
     let (mut path, mut depth, mut fen, mut divide) = (None, None, None, false);
+    let mut mode = "vm".to_string();
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--fen" => fen = it.next().cloned(),
             "--divide" => divide = true,
+            "--mode" => mode = it.next().cloned().unwrap_or_default(),
             other if path.is_none() => path = Some(other.to_string()),
             other => match other.parse::<u32>() {
                 Ok(d) => depth = Some(d),
@@ -98,29 +103,85 @@ fn perft(args: &[String]) -> bool {
             return false;
         }
     };
-    let pos = match &fen {
-        Some(f) => match game.position_from_fen(f) {
-            Ok(pos) => pos,
-            Err(e) => {
-                eprintln!("error: invalid FEN: {e}");
-                return false;
-            }
-        },
-        None => game.start_position(),
-    };
+    match mode.as_str() {
+        "interp" => {
+            let pos = match &fen {
+                Some(f) => game.position_from_fen(f),
+                None => Ok(game.start_position()),
+            };
+            run_perft(
+                pos,
+                depth,
+                divide,
+                |pos, d| game.perft(pos, d),
+                |pos| {
+                    game.legal_moves(pos)
+                        .iter()
+                        .map(|m| (game.move_name(m), game.make(pos, m)))
+                        .collect()
+                },
+            )
+        }
+        "vm" => {
+            let vm = match tempo::Vm::new(&game) {
+                Ok(vm) => vm,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    return false;
+                }
+            };
+            let pos = match &fen {
+                Some(f) => vm.position_from_fen(f),
+                None => Ok(vm.start_position()),
+            };
+            run_perft(
+                pos,
+                depth,
+                divide,
+                |pos, d| vm.perft(pos, d),
+                |pos| {
+                    vm.legal_moves(pos)
+                        .iter()
+                        .map(|m| (vm.move_name(m), vm.make(pos, m)))
+                        .collect()
+                },
+            )
+        }
+        other => {
+            eprintln!("unknown mode '{other}', expected vm or interp\n{USAGE}");
+            false
+        }
+    }
+}
 
+/// Runs perft with either backend: `count` counts from a position, and `children`
+/// lists each legal move's name and resulting position for `--divide`.
+fn run_perft<P>(
+    pos: Result<P, String>,
+    depth: u32,
+    divide: bool,
+    count: impl Fn(&P, u32) -> u64,
+    children: impl Fn(&P) -> Vec<(String, P)>,
+) -> bool {
+    let pos = match pos {
+        Ok(pos) => pos,
+        Err(e) => {
+            eprintln!("error: invalid FEN: {e}");
+            return false;
+        }
+    };
     let start = Instant::now();
     let nodes = if divide && depth > 0 {
         let mut total = 0;
-        for m in game.legal_moves(&pos) {
-            let n = game.perft(&game.make(&pos, &m), depth - 1);
-            println!("{}: {n}", game.move_name(&m));
+        for (name, child) in children(&pos) {
+            let n = count(&child, depth - 1);
+            println!("{name}: {n}");
             total += n;
         }
         println!();
         total
     } else {
-        game.perft(&pos, depth)
+        count(&pos, depth)
     };
     let secs = start.elapsed().as_secs_f64();
     println!(
