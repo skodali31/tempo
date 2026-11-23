@@ -8,7 +8,8 @@ you win by getting your king to the center? Instead of writing a chess program f
 scratch for each idea, you describe the rules and Tempo does the rest.
 
 > **Status:** in progress. Tempo can read a rules file and generate every legal move from
-> it, in a simple mode and a faster one. Turning rules into Rust code comes next.
+> it in all three modes. Next: making Antichess and Atomic play by their full rules and
+> testing every variant against Fairy-Stockfish.
 
 ## What a rules file looks like
 
@@ -71,37 +72,37 @@ error: expected a direction, found 'diagnol'
 - [x] The rules language and helpful error messages
 - [x] Running rules files (the simple mode)
 - [x] The faster mode
-- [ ] Turning rules into Rust code, with speed comparisons across all three
+- [x] Turning rules into Rust code, with speed comparisons across all three
 - [ ] Variants: King of the Hill, Antichess, and Atomic, tested against Fairy-Stockfish
 - [ ] The web playground
 
 ## Results so far
 
-**The hand-written chess engine** (the yardstick):
+### Speed
+
+All three modes running [chess.tempo](examples/chess.tempo), next to the hand-written
+engine. Each one counts every move sequence from the 6 standard test positions, 16
+million in total, on an Apple M1 using one core:
+
+| Mode | Positions per second | Compared with the one above |
+|---|---|---|
+| Simple mode (reads the rules as it goes) | 3.2 million | |
+| Faster mode (instructions for a small virtual machine) | 36 million | 11 times faster |
+| Generated Rust code | 64 million | 1.8 times faster |
+| Hand-written chess engine | 63 million | about the same |
+
+So Tempo's generated code is as fast as an engine written by hand for chess alone, while
+working from a 35-line rules file. Run `cargo run --release --bin compare` to measure it
+yourself.
+
+### Correctness
 
 | What | Result |
 |---|---|
-| Correct moves | All 6 standard test positions match their published move counts exactly, about 594 million positions in total |
-| Agrees with another engine | Same move counts as [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions from random games |
-| Speed | About 63 million positions per second on an Apple M1, using one core |
-
-**Tempo running [chess.tempo](examples/chess.tempo)** in the simple mode:
-
-| What | Result |
-|---|---|
-| Correct moves | All 6 standard test positions match their published counts, up to 20 million positions each |
-| Agrees with the hand-written engine | Exactly the same legal moves in every position of 300 random games (over 10,000 positions) |
-| Speed | About 3.3 million positions per second, roughly 19 times slower than the hand-written engine. The faster modes aim to close that gap |
+| Published counts | All 6 standard test positions match their published move counts in every mode: up to 200 million positions each for the faster mode and the generated code, 20 million for the simple mode, and about 594 million in total for the hand-written engine |
+| Modes agree with each other | The faster mode and the generated code produce exactly the same legal moves and positions as the simple mode in every position of 300 random chess games, plus 100 games each of King of the Hill, Antichess, and Atomic |
+| Agrees with other engines | The simple mode matches the hand-written engine in every position of 300 random games, and the hand-written engine matches [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions |
 | Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
-
-**Tempo running [chess.tempo](examples/chess.tempo)** in the faster mode, which compiles
-each piece's moves into a short list of instructions for a small virtual machine:
-
-| What | Result |
-|---|---|
-| Correct moves | All 6 standard test positions match their published counts, up to 200 million positions each |
-| Agrees with the simple mode | Exactly the same legal moves and the same resulting position after every move of 300 random chess games, plus 100 games each of King of the Hill, Antichess, and Atomic |
-| Speed | About 29 million positions per second: roughly 9 times faster than the simple mode, and about 2 times slower than the hand-written engine |
 
 ## Try it
 
@@ -120,9 +121,11 @@ cargo run --release --bin tempo -- perft examples/chess.tempo 5
 # The same in the simple mode, to compare speed
 cargo run --release --bin tempo -- perft examples/chess.tempo 5 --mode interp
 
-# The same with the hand-written engine, and its speed test on all the test positions
-cargo run --release --bin perft -- 5
-cargo run --release --bin perft -- bench
+# Turn a rules file into Rust code you can use in your own program
+cargo run --bin tempo -- gen examples/king_of_the_hill.tempo -o king_of_the_hill.rs
+
+# Compare the speed of every mode and the hand-written engine
+cargo run --release --bin compare
 ```
 
 Counting move sequences like this is called **perft**. Chess programmers use it to test
@@ -130,7 +133,8 @@ move generators, since a single wrong move changes the total.
 
 ## Limits
 
-- Boards can have at most 64 squares (8×8 or smaller) for the fastest mode.
+- Generated Rust code needs a board of at most 64 squares (8×8 or smaller). The other
+  modes handle boards up to 16×16.
 - Tempo checks which moves are legal. It doesn't handle draws by repetition or the
   fifty-move rule.
 - It can't play well on its own yet. It knows the moves but not which ones are good.
