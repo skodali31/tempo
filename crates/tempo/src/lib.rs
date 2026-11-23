@@ -6,6 +6,7 @@
 //! 2. [`parser`] builds a syntax tree ([`ast`]) that mirrors the file.
 //! 3. [`check`] makes sure the rules make sense and produces [`check::Rules`].
 //! 4. [`ir`] lowers the rules into simple move atoms that every backend runs.
+//! 5. [`interp`] generates moves from the atoms.
 //!
 //! Any problem in steps 1 to 3 comes back as a [`Diagnostic`] pointing at the exact line
 //! and column.
@@ -13,6 +14,7 @@
 pub mod ast;
 pub mod check;
 pub mod diagnostic;
+pub mod interp;
 pub mod ir;
 pub mod lexer;
 pub mod parser;
