@@ -1,24 +1,33 @@
 //! Tempo: a language for chess variants.
 //!
-//! A rules file goes through three steps here:
+//! A rules file goes through these steps:
 //!
 //! 1. [`lexer`] splits the text into words, numbers, and punctuation.
 //! 2. [`parser`] builds a syntax tree ([`ast`]) that mirrors the file.
 //! 3. [`check`] makes sure the rules make sense and produces [`check::Rules`].
+//! 4. [`ir`] lowers the rules into simple move atoms that every backend runs.
 //!
-//! Any problem comes back as a [`Diagnostic`] pointing at the exact line and column.
+//! Any problem in steps 1 to 3 comes back as a [`Diagnostic`] pointing at the exact line
+//! and column.
 
 pub mod ast;
 pub mod check;
 pub mod diagnostic;
+pub mod ir;
 pub mod lexer;
 pub mod parser;
 
 pub use check::Rules;
 pub use diagnostic::Diagnostic;
+pub use ir::Program;
 
 /// Parses and checks a rules file. On failure, returns every problem found, in order.
 pub fn compile(source: &str) -> Result<Rules, Vec<Diagnostic>> {
     let file = parser::parse(source).map_err(|d| vec![d])?;
     check::check(&file)
+}
+
+/// Parses, checks, and lowers a rules file into a runnable program.
+pub fn load(source: &str) -> Result<Program, Vec<Diagnostic>> {
+    compile(source).map(|rules| ir::lower(&rules))
 }

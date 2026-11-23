@@ -19,6 +19,19 @@ pub enum Side {
     Black,
 }
 
+impl Side {
+    pub const fn flip(self) -> Side {
+        match self {
+            Side::White => Side::Black,
+            Side::Black => Side::White,
+        }
+    }
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub name: String,
