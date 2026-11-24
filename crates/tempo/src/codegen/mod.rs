@@ -243,6 +243,8 @@ pub const SYMBOLS: [char; PIECES] = [{}];
 /// Royal kinds of piece, one bit each.
 const ROYAL: u64 = {royal:#x};
 const ALL: u64 = {:#x};
+/// Whether a player who can capture must.
+const FORCED_CAPTURES: bool = {};
 ",
             p.name,
             p.width,
@@ -251,6 +253,7 @@ const ALL: u64 = {:#x};
             p.pieces.len(),
             symbols.join(", "),
             self.all_squares(),
+            p.forced_captures,
         );
         self.castles(&mut out);
         self.start(&mut out);

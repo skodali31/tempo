@@ -5,7 +5,8 @@
 //! is attacked if some enemy atom that can capture reaches it. Positions are copied on
 //! every move (copy-make), so nothing needs to be undone.
 //!
-//! Not handled yet: forced captures and explosions (used by Antichess and Atomic).
+//! With forced captures, a player who can capture must. Not handled yet: explosions
+//! (used by Atomic).
 
 use crate::check::{MoveMode, Side};
 use crate::ir::{Atom, Program, Reach};
@@ -330,12 +331,17 @@ impl Program {
         }
     }
 
+    /// The moves that leave no royal piece of the mover attacked. With forced captures,
+    /// only the captures, if there are any.
     pub fn legal_moves(&self, pos: &Position) -> Vec<Move> {
         let mut moves = Vec::new();
         self.pseudo_legal_moves(pos, &mut moves);
         if self.pieces.iter().any(|p| p.royal) {
             let us = pos.side;
             moves.retain(|m| !self.royal_attacked(&self.make(pos, m), us));
+        }
+        if self.forced_captures && moves.iter().any(|m| m.capture) {
+            moves.retain(|m| m.capture);
         }
         moves
     }

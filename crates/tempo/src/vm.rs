@@ -626,13 +626,21 @@ impl Vm {
         moves
     }
 
-    /// Fills `out` with the legal moves, using `scratch` to try each one.
+    /// Fills `out` with the legal moves, using `scratch` to try each one. With forced
+    /// captures, only the captures are kept if there are any.
     fn legal_moves_into(&self, pos: &Position, out: &mut Vec<Move>, scratch: &mut Position) {
         out.clear();
         self.pseudo_legal_moves(pos, out);
-        if self.royal == 0 {
-            return;
+        if self.royal != 0 {
+            self.keep_royals_safe(pos, out, scratch);
         }
+        if self.program.forced_captures && out.iter().any(|m| m.capture) {
+            out.retain(|m| m.capture);
+        }
+    }
+
+    /// Drops the moves that leave a royal piece of the mover attacked.
+    fn keep_royals_safe(&self, pos: &Position, out: &mut Vec<Move>, scratch: &mut Position) {
         let us = pos.side;
         let royals: Vec<Sq> = self
             .squares

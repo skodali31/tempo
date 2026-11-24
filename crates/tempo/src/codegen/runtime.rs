@@ -240,12 +240,20 @@ fn castling_moves(pos: &Position, out: &mut Vec<Move>) {
 }
 
 /// Fills `out` with the legal moves: those that leave no royal piece of the mover attacked.
+/// With forced captures, only the captures are kept if there are any.
 pub fn legal_moves_into(pos: &Position, out: &mut Vec<Move>) {
     out.clear();
     pseudo_legal_moves(pos, out);
-    if ROYAL == 0 {
-        return;
+    if ROYAL != 0 {
+        keep_royals_safe(pos, out);
     }
+    if FORCED_CAPTURES && out.iter().any(Move::is_capture) {
+        out.retain(Move::is_capture);
+    }
+}
+
+/// Drops the moves that leave a royal piece of the mover attacked.
+fn keep_royals_safe(pos: &Position, out: &mut Vec<Move>) {
     let us = pos.side;
     let them = us ^ 1;
     let in_check = any_attacked(pos, royals(pos, us as usize), them);

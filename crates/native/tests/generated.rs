@@ -149,6 +149,15 @@ fn variants_agree_with_interpreter() {
 }
 
 #[test]
+fn antichess_matches_published_perft() {
+    let start = antichess::start_position();
+    for (i, &expected) in [20, 400, 8_067, 153_299, 2_732_672].iter().enumerate() {
+        let depth = i as u32 + 1;
+        assert_eq!(antichess::perft(&start, depth), expected, "depth {depth}");
+    }
+}
+
+#[test]
 fn generated_start_matches_setup() {
     assert_eq!(chess::perft(&chess::start_position(), 4), 197_281);
     assert_eq!(chess::NAME, "Chess");
