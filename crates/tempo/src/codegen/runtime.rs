@@ -239,10 +239,30 @@ fn castling_moves(pos: &Position, out: &mut Vec<Move>) {
     }
 }
 
-/// Fills `out` with the legal moves: those that leave no royal piece of the mover attacked.
-/// With forced captures, only the captures are kept if there are any.
+/// Whether a win rule other than checkmate or running out of moves has ended the game:
+/// the side to move has lost every piece of a kind it must not lose, or a piece stands
+/// on a square it wins by reaching.
+pub fn game_over(pos: &Position) -> bool {
+    let mut kinds = EXTINCTION;
+    while kinds != 0 {
+        if pos.pieces[kinds.trailing_zeros() as usize] & pos.sides[pos.side as usize] == 0 {
+            return true;
+        }
+        kinds &= kinds - 1;
+    }
+    GOALS.iter().any(|&(piece, squares)| {
+        (0..2).any(|side| pos.pieces[piece] & pos.sides[side] & squares[side] != 0)
+    })
+}
+
+/// Fills `out` with the legal moves: those that leave no royal piece of the mover attacked;
+/// none once the game is over. With forced captures, only the captures are kept if there
+/// are any.
 pub fn legal_moves_into(pos: &Position, out: &mut Vec<Move>) {
     out.clear();
+    if game_over(pos) {
+        return;
+    }
     pseudo_legal_moves(pos, out);
     if ROYAL != 0 {
         keep_royals_safe(pos, out);

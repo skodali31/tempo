@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use crate::check::{MoveMode, Side};
+use crate::check::{MoveMode, Side, WinRule};
 use crate::ir::{Program, Reach};
 
 const RUNTIME: &str = include_str!("runtime.rs");
@@ -256,6 +256,7 @@ const FORCED_CAPTURES: bool = {};
             p.forced_captures,
         );
         self.castles(&mut out);
+        self.wins(&mut out);
         self.start(&mut out);
         for side in [Side::White, Side::Black] {
             self.moves(&mut out, side);
@@ -321,6 +322,40 @@ const FORCED_CAPTURES: bool = {};
 const RIGHTS_KEPT: [u32; SQUARES] = [{}];
 ",
             kept.join(", ")
+        );
+    }
+
+    fn wins(&self, out: &mut String) {
+        let mut extinction = 0u64;
+        let mut goals = Vec::new();
+        for rule in &self.p.wins {
+            match rule {
+                WinRule::Capturing(piece) => extinction |= 1 << piece,
+                WinRule::Reaching { squares, piece } => {
+                    let [white, black] = [Side::White, Side::Black].map(|side| {
+                        squares.iter().fold(0u64, |m, &(f, r)| {
+                            let r = if side == Side::White {
+                                r as i32
+                            } else {
+                                self.h - 1 - r as i32
+                            };
+                            m | 1 << (r * self.w + f as i32)
+                        })
+                    });
+                    goals.push(format!("({piece}, [{white:#x}, {black:#x}])"));
+                }
+                WinRule::Checkmate | WinRule::NoMoves => {}
+            }
+        }
+        let _ = writeln!(
+            out,
+            "/// Kinds of piece (a bit each) whose loss ends the game.
+const EXTINCTION: u64 = {extinction:#x};
+/// Pieces that win by reaching a square, with the squares for each side.
+const GOALS: [(usize, [u64; 2]); {}] = [{}];
+",
+            goals.len(),
+            goals.join(", ")
         );
     }
 

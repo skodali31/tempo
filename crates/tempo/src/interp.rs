@@ -8,7 +8,7 @@
 //! With forced captures, a player who can capture must. Not handled yet: explosions
 //! (used by Atomic).
 
-use crate::check::{MoveMode, Side};
+use crate::check::{MoveMode, Side, WinRule};
 use crate::ir::{Atom, Program, Reach};
 use crate::parser::parse_square;
 
@@ -331,10 +331,31 @@ impl Program {
         }
     }
 
-    /// The moves that leave no royal piece of the mover attacked. With forced captures,
-    /// only the captures, if there are any.
+    /// Whether a win rule other than checkmate or running out of moves has ended the
+    /// game: the side to move has lost every piece of a kind it must not lose, or a
+    /// piece stands on a square it wins by reaching.
+    pub fn game_over(&self, pos: &Position) -> bool {
+        let cells = &pos.cells[..self.width as usize * self.height as usize];
+        self.wins.iter().any(|rule| match rule {
+            WinRule::Capturing(piece) => !cells.contains(&Some((pos.side, *piece as u8))),
+            WinRule::Reaching { squares, piece } => {
+                [Side::White, Side::Black].iter().any(|&side| {
+                    squares
+                        .iter()
+                        .any(|&s| pos.at(self.side_square(s, side)) == Some((side, *piece as u8)))
+                })
+            }
+            WinRule::Checkmate | WinRule::NoMoves => false,
+        })
+    }
+
+    /// The moves that leave no royal piece of the mover attacked; none once the game is
+    /// over. With forced captures, only the captures, if there are any.
     pub fn legal_moves(&self, pos: &Position) -> Vec<Move> {
         let mut moves = Vec::new();
+        if self.game_over(pos) {
+            return moves;
+        }
         self.pseudo_legal_moves(pos, &mut moves);
         if self.pieces.iter().any(|p| p.royal) {
             let us = pos.side;

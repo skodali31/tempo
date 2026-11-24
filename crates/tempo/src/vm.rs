@@ -20,7 +20,7 @@
 //!
 //! The VM must produce exactly the interpreter's moves; the tests check that.
 
-use crate::check::{MoveMode, Side};
+use crate::check::{MoveMode, Side, WinRule};
 use crate::interp;
 use crate::ir::{Program, Reach};
 
@@ -160,6 +160,10 @@ pub struct Vm {
     rights_kept: Vec<u32>,
     /// Starting board with every border cell marked.
     empty_board: Vec<u8>,
+    /// Kinds of piece (a bit each) whose loss ends the game.
+    extinction: u64,
+    /// Pieces that win by reaching a square, with the squares for each side.
+    goals: Vec<(u8, [Vec<Sq>; 2])>,
 }
 
 impl Vm {
@@ -203,6 +207,8 @@ impl Vm {
             castles: Vec::new(),
             rights_kept: vec![u32::MAX; cells],
             empty_board: vec![OFF; cells],
+            extinction: 0,
+            goals: Vec::new(),
         };
         for r in 0..h {
             for f in 0..w {
@@ -217,6 +223,7 @@ impl Vm {
         vm.compile_moves();
         vm.compile_probes();
         vm.compile_castles();
+        vm.compile_wins();
         Ok(vm)
     }
 
@@ -349,6 +356,53 @@ impl Vm {
             });
             self.castles.push(squares);
         }
+    }
+
+    fn compile_wins(&mut self) {
+        for rule in self.program.wins.clone() {
+            match rule {
+                WinRule::Capturing(piece) => self.extinction |= 1 << piece,
+                WinRule::Reaching { squares, piece } => {
+                    let goal = [Side::White, Side::Black].map(|side| {
+                        squares
+                            .iter()
+                            .map(|&(file, rank)| {
+                                let rank = match side {
+                                    Side::White => rank,
+                                    Side::Black => self.program.height - 1 - rank,
+                                };
+                                self.padded(file as i32, rank as i32)
+                            })
+                            .collect()
+                    });
+                    self.goals.push((piece as u8, goal));
+                }
+                WinRule::Checkmate | WinRule::NoMoves => {}
+            }
+        }
+    }
+
+    /// Whether a win rule other than checkmate or running out of moves has ended the
+    /// game, as in [`Program::game_over`].
+    pub fn game_over(&self, pos: &Position) -> bool {
+        if self.extinction != 0 {
+            let mut present = 0u64;
+            for &sq in &self.squares {
+                if let Some(p) = own_piece(pos.cells[sq as usize], pos.side) {
+                    present |= 1 << p;
+                }
+            }
+            if self.extinction & !present != 0 {
+                return true;
+            }
+        }
+        self.goals.iter().any(|(piece, squares)| {
+            [Side::White, Side::Black].iter().any(|&side| {
+                squares[side.index()]
+                    .iter()
+                    .any(|&sq| own_piece(pos.cells[sq as usize], side) == Some(*piece))
+            })
+        })
     }
 
     pub fn program(&self) -> &Program {
@@ -626,10 +680,13 @@ impl Vm {
         moves
     }
 
-    /// Fills `out` with the legal moves, using `scratch` to try each one. With forced
-    /// captures, only the captures are kept if there are any.
+    /// Fills `out` with the legal moves, using `scratch` to try each one; none once the
+    /// game is over. With forced captures, only the captures are kept if there are any.
     fn legal_moves_into(&self, pos: &Position, out: &mut Vec<Move>, scratch: &mut Position) {
         out.clear();
+        if self.game_over(pos) {
+            return;
+        }
         self.pseudo_legal_moves(pos, out);
         if self.royal != 0 {
             self.keep_royals_safe(pos, out, scratch);

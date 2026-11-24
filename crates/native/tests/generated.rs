@@ -158,6 +158,15 @@ fn antichess_matches_published_perft() {
 }
 
 #[test]
+fn king_of_the_hill_ends_when_a_king_reaches_the_center() {
+    let program = load("king_of_the_hill.tempo");
+    let fen = "rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1BNR b kq - 0 1";
+    let pos = koth_position(&program, &program.position_from_fen(fen).unwrap());
+    assert!(king_of_the_hill::game_over(&pos));
+    assert!(king_of_the_hill::legal_moves(&pos).is_empty());
+}
+
+#[test]
 fn generated_start_matches_setup() {
     assert_eq!(chess::perft(&chess::start_position(), 4), 197_281);
     assert_eq!(chess::NAME, "Chess");

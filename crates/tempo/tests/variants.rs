@@ -39,3 +39,20 @@ fn check_start(file: &str, counts: &[u64]) {
 fn antichess_matches_published_perft() {
     check_start("antichess.tempo", ANTICHESS_START);
 }
+
+#[test]
+fn king_of_the_hill_ends_when_a_king_reaches_the_center() {
+    let program = load("king_of_the_hill.tempo");
+    let vm = Vm::new(&program).unwrap();
+    // White's king has just walked to e4.
+    let fen = "rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1BNR b kq - 0 1";
+    let pos = program.position_from_fen(fen).unwrap();
+    assert!(program.game_over(&pos));
+    assert!(program.legal_moves(&pos).is_empty());
+    assert!(vm.legal_moves(&vm.position(&pos)).is_empty());
+    // One step short, the game goes on.
+    let fen = "rnbqkbnr/pppppppp/8/8/8/4K3/PPPPPPPP/RNBQ1BNR b kq - 0 1";
+    let pos = program.position_from_fen(fen).unwrap();
+    assert!(!program.game_over(&pos));
+    assert_eq!(program.legal_moves(&pos).len(), 20);
+}
