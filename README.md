@@ -8,8 +8,8 @@ you win by getting your king to the center? Instead of writing a chess program f
 scratch for each idea, you describe the rules and Tempo does the rest.
 
 > **Status:** in progress. Tempo can read a rules file and generate every legal move from
-> it in all three modes. Next: making Antichess and Atomic play by their full rules and
-> testing every variant against Fairy-Stockfish.
+> it in all three modes, including the full rules of King of the Hill, Antichess, and
+> Atomic. Next: testing every variant against Fairy-Stockfish.
 
 ## What a rules file looks like
 
@@ -75,7 +75,8 @@ error: expected a direction, found 'diagnol'
 - [x] Running rules files (the simple mode)
 - [x] The faster mode
 - [x] Turning rules into Rust code, with speed comparisons across all three
-- [ ] Variants: King of the Hill, Antichess, and Atomic, tested against Fairy-Stockfish
+- [x] Variants: King of the Hill, Antichess (forced captures), and Atomic (explosions)
+- [ ] Testing every variant against Fairy-Stockfish
 - [ ] The web playground, with a block-based beginner mode
 
 ## Results so far
@@ -102,6 +103,7 @@ yourself.
 | What | Result |
 |---|---|
 | Published counts | All 6 standard test positions match their published move counts in every mode: up to 200 million positions each for the faster mode and the generated code, 20 million for the simple mode, and about 594 million in total for the hand-written engine |
+| Variant counts | Antichess and Atomic match their published move counts in every mode: from the start position for both, and in two busy middlegames for Atomic |
 | Modes agree with each other | The faster mode and the generated code produce exactly the same legal moves and positions as the simple mode in every position of 300 random chess games, plus 100 games each of King of the Hill, Antichess, and Atomic |
 | Agrees with other engines | The simple mode matches the hand-written engine in every position of 300 random games, and the hand-written engine matches [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions |
 | Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
