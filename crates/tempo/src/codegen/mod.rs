@@ -604,6 +604,10 @@ static BLAST: &[u64; SQUARES] = &{blast};
         // Each jump back from the target, with its starting rank and the pieces that make it.
         let mut jumps: Vec<(Vector, Option<u8>, Vec<usize>)> = Vec::new();
         for (i, piece) in p.pieces.iter().enumerate() {
+            // With explosions, a royal piece never captures: it would blow itself up.
+            if piece.royal && p.explosions.is_some() {
+                continue;
+            }
             for a in piece.atoms.iter().filter(|a| a.mode != MoveMode::Quiet) {
                 // Look from the target back toward where the attacker would stand.
                 let (dx, dy) = self.vector(a.dx, a.dy, by);

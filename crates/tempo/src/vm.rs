@@ -286,6 +286,10 @@ impl Vm {
         for by in [Side::White, Side::Black] {
             let mut probes: Vec<Probe> = Vec::new();
             for (i, p) in self.program.pieces.iter().enumerate() {
+                // With explosions, a royal piece never captures: it would blow itself up.
+                if p.royal && self.program.explosions.is_some() {
+                    continue;
+                }
                 for a in p.atoms.iter().filter(|a| a.mode != MoveMode::Quiet) {
                     // Look from the target back toward where the attacker would stand.
                     let off = -self.offset(a.dx, a.dy, by);
@@ -491,11 +495,22 @@ impl Vm {
         s
     }
 
-    /// Whether any piece of side `by` could capture on `target`.
+    /// Whether any piece of side `by` could capture on `target`. With explosions, a
+    /// capture that would blow up one of `by`'s own royal pieces doesn't count.
     pub fn is_attacked(&self, pos: &Position, target: Sq, by: Side) -> bool {
-        self.probes[by.index()]
-            .iter()
-            .any(|probe| self.probe_hits(pos, target, by, probe))
+        !self.blast_hits_royal(pos, target, by)
+            && self.probes[by.index()]
+                .iter()
+                .any(|probe| self.probe_hits(pos, target, by, probe))
+    }
+
+    /// Whether a capture on `target` would blow up a royal piece of `by`.
+    fn blast_hits_royal(&self, pos: &Position, target: Sq, by: Side) -> bool {
+        !self.blast.is_empty()
+            && self.blast[target as usize].iter().any(|&sq| {
+                own_piece(pos.cells[sq as usize], by)
+                    .is_some_and(|p| self.royal & !self.spare & (1 << p) != 0)
+            })
     }
 
     /// Like [`Vm::is_attacked`], but only along lines from `target` that pass `through`:
@@ -504,6 +519,9 @@ impl Vm {
         let probes = &self.probes[by.index()];
         if probes.len() > 64 {
             return self.is_attacked(pos, target, by);
+        }
+        if self.blast_hits_royal(pos, target, by) {
+            return false;
         }
         let d = through as i32 - target as i32 + self.lines_bias;
         let mut lines = self.lines[by.index()][d as usize];

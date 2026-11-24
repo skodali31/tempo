@@ -167,13 +167,35 @@ fn add_promoting(
     }
 }
 
-/// Whether any piece of side `by` could capture on `sq`.
+/// Whether any piece of side `by` could capture on `sq`. With explosions, a capture that
+/// would blow up one of `by`'s own royal pieces doesn't count.
 pub fn is_attacked(pos: &Position, sq: u8, by: u8) -> bool {
+    if blast_hits_royal(pos, sq, by) {
+        return false;
+    }
     if by == 0 { attacked_by_white(pos, sq as usize) } else { attacked_by_black(pos, sq as usize) }
+}
+
+/// Whether a capture on `sq` would blow up a royal piece of `by`.
+#[inline(always)]
+fn blast_hits_royal(pos: &Position, sq: u8, by: u8) -> bool {
+    if !EXPLOSIONS {
+        return false;
+    }
+    let mut kinds = ROYAL & !SPARE;
+    let mut squares = 0;
+    while kinds != 0 {
+        squares |= pos.pieces[kinds.trailing_zeros() as usize];
+        kinds &= kinds - 1;
+    }
+    squares & pos.sides[by as usize] & BLAST[sq as usize] != 0
 }
 
 /// Like `is_attacked`, but only along lines from `sq` that pass a square in `through`.
 fn attacked_through(pos: &Position, sq: u8, by: u8, through: u64) -> bool {
+    if blast_hits_royal(pos, sq, by) {
+        return false;
+    }
     if by == 0 {
         attacked_by_white_through(pos, sq as usize, through)
     } else {

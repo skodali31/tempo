@@ -167,14 +167,30 @@ impl Program {
             .is_none_or(|r| self.relative_rank(from, side) == r)
     }
 
-    /// Whether any piece of side `by` could capture on `target`.
+    /// Whether any piece of side `by` could capture on `target`. With explosions, a
+    /// capture that would blow up one of `by`'s own royal pieces doesn't count: royal
+    /// pieces never capture, and nothing captures next to its own royal piece.
     pub fn is_attacked(&self, pos: &Position, target: Sq, by: Side) -> bool {
+        if let Some(ex) = &self.explosions {
+            let (tx, ty) = self.coords(target);
+            let r = ex.radius as i32;
+            let near_royal = (ty - r..=ty + r)
+                .flat_map(|y| (tx - r..=tx + r).filter_map(move |x| self.square(x, y)))
+                .any(|sq| {
+                    matches!(pos.at(sq), Some((s, p)) if s == by
+                        && self.pieces[p as usize].royal
+                        && !ex.spare.contains(&(p as usize)))
+                });
+            if near_royal {
+                return false;
+            }
+        }
         let cells = self.width as usize * self.height as usize;
         for from in 0..cells as Sq {
             let Some((side, piece)) = pos.at(from) else {
                 continue;
             };
-            if side != by {
+            if side != by || self.explosions.is_some() && self.pieces[piece as usize].royal {
                 continue;
             }
             for atom in &self.pieces[piece as usize].atoms {

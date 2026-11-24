@@ -158,6 +158,38 @@ fn antichess_matches_published_perft() {
 }
 
 #[test]
+fn atomic_matches_published_perft() {
+    let start = atomic::start_position();
+    for (i, &expected) in [20, 400, 8_902, 197_326, 4_864_979].iter().enumerate() {
+        let depth = i as u32 + 1;
+        assert_eq!(atomic::perft(&start, depth), expected, "depth {depth}");
+    }
+    let program = load("atomic.tempo");
+    for (fen, expected) in [
+        (
+            "rn2kb1r/1pp1p2p/p2q1pp1/3P4/2P3b1/4PN2/PP3PPP/R2QKB1R b KQkq - 0 1",
+            1_434_825,
+        ),
+        (
+            "rn1qkb1r/p5pp/2p5/3p4/N3P3/5P2/PPP4P/R1BQK3 w Qkq - 0 1",
+            714_499,
+        ),
+    ] {
+        let pos = atomic_position(&program, &program.position_from_fen(fen).unwrap());
+        assert_eq!(atomic::perft(&pos, 4), expected, "{fen}");
+    }
+}
+
+#[test]
+fn atomic_kings_side_by_side_are_never_in_check() {
+    let program = load("atomic.tempo");
+    let fen = "8/8/8/8/3kK2r/8/8/8 w - - 0 1";
+    let pos = atomic_position(&program, &program.position_from_fen(fen).unwrap());
+    assert!(!atomic::in_check(&pos));
+    assert_eq!(atomic::legal_moves(&pos).len(), 6);
+}
+
+#[test]
 fn king_of_the_hill_ends_when_a_king_reaches_the_center() {
     let program = load("king_of_the_hill.tempo");
     let fen = "rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1BNR b kq - 0 1";
