@@ -164,6 +164,10 @@ pub struct Vm {
     extinction: u64,
     /// Pieces that win by reaching a square, with the squares for each side.
     goals: Vec<(u8, [Vec<Sq>; 2])>,
+    /// With explosions: for each square, the board squares around it that a capture
+    /// there blows up, and the kinds of piece (a bit each) that survive the blast.
+    blast: Vec<Vec<Sq>>,
+    spare: u64,
 }
 
 impl Vm {
@@ -209,6 +213,8 @@ impl Vm {
             empty_board: vec![OFF; cells],
             extinction: 0,
             goals: Vec::new(),
+            blast: Vec::new(),
+            spare: 0,
         };
         for r in 0..h {
             for f in 0..w {
@@ -224,6 +230,7 @@ impl Vm {
         vm.compile_probes();
         vm.compile_castles();
         vm.compile_wins();
+        vm.compile_explosions();
         Ok(vm)
     }
 
@@ -380,6 +387,36 @@ impl Vm {
                 WinRule::Checkmate | WinRule::NoMoves => {}
             }
         }
+    }
+
+    fn compile_explosions(&mut self) {
+        let Some(ex) = self.program.explosions.clone() else {
+            return;
+        };
+        let (w, h, r) = (
+            self.program.width as i32,
+            self.program.height as i32,
+            ex.radius as i32,
+        );
+        self.blast = vec![Vec::new(); self.board_square.len()];
+        for y in 0..h {
+            for x in 0..w {
+                let around = (y - r..=y + r)
+                    .flat_map(|ny| (x - r..=x + r).map(move |nx| (nx, ny)))
+                    .filter(|&(nx, ny)| {
+                        (nx, ny) != (x, y) && (0..w).contains(&nx) && (0..h).contains(&ny)
+                    })
+                    .map(|(nx, ny)| self.padded(nx, ny))
+                    .collect();
+                let sq = self.padded(x, y);
+                self.blast[sq as usize] = around;
+            }
+        }
+        self.spare = ex.spare.iter().fold(0, |m, &p| m | 1 << p);
+    }
+
+    fn explodes(&self, m: &Move) -> bool {
+        m.capture && !self.blast.is_empty()
     }
 
     /// Whether a win rule other than checkmate or running out of moves has ended the
@@ -716,8 +753,16 @@ impl Vm {
         // Try each move on the board in place and put the touched squares back after,
         // instead of copying the whole position. Only a royal piece that itself moves
         // changes square.
+        let theirs = if self.blast.is_empty() {
+            0
+        } else {
+            self.royal_count(&pos.cells, us.flip())
+        };
         scratch.cells.copy_from_slice(&pos.cells);
         out.retain(|m| {
+            if self.explodes(m) {
+                return self.blast_keeps_royals_safe(pos, m, scratch, royals.len(), theirs);
+            }
             let only_opened_line =
                 !in_check && m.kind == MoveKind::Normal && self.royal & (1 << m.piece) == 0;
             self.place(pos, m, &mut scratch.cells);
@@ -732,6 +777,39 @@ impl Vm {
             self.unplace(pos, m, &mut scratch.cells);
             safe
         });
+    }
+
+    /// Whether a capture with explosions leaves the mover's royal pieces safe: it may not
+    /// blow up one of them, and one that blows up an enemy royal piece ends the game, so
+    /// it's always allowed. `mine` and `theirs` count each side's royal pieces before.
+    fn blast_keeps_royals_safe(
+        &self,
+        pos: &Position,
+        m: &Move,
+        scratch: &mut Position,
+        mine: usize,
+        theirs: usize,
+    ) -> bool {
+        let (us, them) = (pos.side, pos.side.flip());
+        self.make_into(pos, m, scratch);
+        let safe = if self.royal_count(&scratch.cells, us) < mine {
+            false
+        } else if self.royal_count(&scratch.cells, them) < theirs {
+            true
+        } else {
+            !self.royal_attacked(scratch, us)
+        };
+        scratch.cells.copy_from_slice(&pos.cells);
+        safe
+    }
+
+    fn royal_count(&self, cells: &[u8], side: Side) -> usize {
+        self.squares
+            .iter()
+            .filter(|&&sq| {
+                own_piece(cells[sq as usize], side).is_some_and(|p| self.royal & (1 << p) != 0)
+            })
+            .count()
     }
 
     /// Moves the pieces for `m` on `cells`, which start equal to `pos.cells`.
@@ -780,6 +858,17 @@ impl Vm {
         });
         next.castling =
             pos.castling & self.rights_kept[m.from as usize] & self.rights_kept[m.to as usize];
+        if self.explodes(m) {
+            // The capturing piece and everything around it, except the spared kinds.
+            for &sq in &self.blast[m.to as usize] {
+                let c = next.cells[sq as usize];
+                if c != EMPTY && self.spare & (1 << ((c & 0x3F) - 1)) == 0 {
+                    next.cells[sq as usize] = EMPTY;
+                    next.castling &= self.rights_kept[sq as usize];
+                }
+            }
+            next.cells[m.to as usize] = EMPTY;
+        }
         next.side = pos.side.flip();
     }
 

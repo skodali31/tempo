@@ -257,6 +257,7 @@ const FORCED_CAPTURES: bool = {};
         );
         self.castles(&mut out);
         self.wins(&mut out);
+        self.explosions(&mut out);
         self.start(&mut out);
         for side in [Side::White, Side::Black] {
             self.moves(&mut out, side);
@@ -356,6 +357,39 @@ const GOALS: [(usize, [u64; 2]); {}] = [{}];
 ",
             goals.len(),
             goals.join(", ")
+        );
+    }
+
+    fn explosions(&mut self, out: &mut String) {
+        let (blast, spare) = match &self.p.explosions {
+            Some(ex) => {
+                let r = ex.radius as i32;
+                let t = self.per_square(|x, y| {
+                    let mut m = 0;
+                    for ny in y - r..=y + r {
+                        for nx in x - r..=x + r {
+                            if (nx, ny) != (x, y) {
+                                m |= self.bit(nx, ny);
+                            }
+                        }
+                    }
+                    m
+                });
+                let spare = ex.spare.iter().fold(0u64, |m, &p| m | 1 << p);
+                (self.table(t), spare)
+            }
+            None => ("[0; SQUARES]".to_string(), 0),
+        };
+        let _ = writeln!(
+            out,
+            "/// Whether every capture sets off an explosion.
+const EXPLOSIONS: bool = {};
+/// Kinds of piece (a bit each) that survive an explosion next to them.
+const SPARE: u64 = {spare:#x};
+/// The squares around each square that a capture there blows up.
+static BLAST: &[u64; SQUARES] = &{blast};
+",
+            self.p.explosions.is_some()
         );
     }
 

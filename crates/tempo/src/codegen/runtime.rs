@@ -272,17 +272,31 @@ pub fn legal_moves_into(pos: &Position, out: &mut Vec<Move>) {
     }
 }
 
-/// Drops the moves that leave a royal piece of the mover attacked.
+/// Drops the moves that leave a royal piece of the mover attacked. With explosions, a
+/// capture may not blow up one of the mover's own royal pieces, and one that blows up an
+/// enemy royal piece ends the game, so it's always allowed.
 fn keep_royals_safe(pos: &Position, out: &mut Vec<Move>) {
     let us = pos.side;
     let them = us ^ 1;
     let in_check = any_attacked(pos, royals(pos, us as usize), them);
+    let mine = royals(pos, us as usize).count_ones();
+    let theirs = royals(pos, them as usize).count_ones();
     out.retain(|m| {
         let next = make(pos, m);
+        let explodes = EXPLOSIONS && m.is_capture();
+        if explodes {
+            if royals(&next, us as usize).count_ones() < mine {
+                return false;
+            }
+            if royals(&next, them as usize).count_ones() < theirs {
+                return true;
+            }
+        }
         let mut squares = royals(&next, us as usize);
         // Out of check, an ordinary move by a non-royal piece can only expose a royal
-        // piece along a line through the square it left.
-        let only_line = !in_check && m.kind <= CAPTURE && ROYAL & (1 << m.piece) == 0;
+        // piece along a line through the square it left. An explosion can open more.
+        let only_line =
+            !in_check && !explodes && m.kind <= CAPTURE && ROYAL & (1 << m.piece) == 0;
         while squares != 0 {
             let sq = squares.trailing_zeros() as u8;
             squares &= squares - 1;
@@ -344,6 +358,26 @@ pub fn make(pos: &Position, m: &Move) -> Position {
         next.ep_piece = NONE;
     }
     next.castling &= RIGHTS_KEPT[m.from as usize] & RIGHTS_KEPT[m.to as usize];
+    if EXPLOSIONS && taken != 0 {
+        // The capturing piece and everything around it, except the spared kinds.
+        let mut spared = 0;
+        let mut kinds = SPARE;
+        while kinds != 0 {
+            spared |= next.pieces[kinds.trailing_zeros() as usize];
+            kinds &= kinds - 1;
+        }
+        let blast = (BLAST[m.to as usize] & (next.sides[0] | next.sides[1]) & !spared) | to;
+        next.sides[0] &= !blast;
+        next.sides[1] &= !blast;
+        for b in next.pieces.iter_mut() {
+            *b &= !blast;
+        }
+        let mut squares = blast;
+        while squares != 0 {
+            next.castling &= RIGHTS_KEPT[squares.trailing_zeros() as usize];
+            squares &= squares - 1;
+        }
+    }
     next.side ^= 1;
     next
 }

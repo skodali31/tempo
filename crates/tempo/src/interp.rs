@@ -5,8 +5,8 @@
 //! is attacked if some enemy atom that can capture reaches it. Positions are copied on
 //! every move (copy-make), so nothing needs to be undone.
 //!
-//! With forced captures, a player who can capture must. Not handled yet: explosions
-//! (used by Atomic).
+//! With forced captures, a player who can capture must. With explosions, every capture
+//! also destroys the capturing piece and the pieces around it (Atomic).
 
 use crate::check::{MoveMode, Side, WinRule};
 use crate::ir::{Atom, Program, Reach};
@@ -358,13 +358,61 @@ impl Program {
         }
         self.pseudo_legal_moves(pos, &mut moves);
         if self.pieces.iter().any(|p| p.royal) {
-            let us = pos.side;
-            moves.retain(|m| !self.royal_attacked(&self.make(pos, m), us));
+            moves.retain(|m| self.keeps_royals_safe(pos, m));
         }
         if self.forced_captures && moves.iter().any(|m| m.capture) {
             moves.retain(|m| m.capture);
         }
         moves
+    }
+
+    /// Whether `m` leaves the mover's royal pieces safe. With explosions, a capture may
+    /// not blow up one of the mover's own royal pieces, and one that blows up an enemy
+    /// royal piece is always allowed, since it ends the game.
+    fn keeps_royals_safe(&self, pos: &Position, m: &Move) -> bool {
+        let us = pos.side;
+        let next = self.make(pos, m);
+        if self.explosions.is_some() && m.capture {
+            if self.royal_count(&next, us) < self.royal_count(pos, us) {
+                return false;
+            }
+            if self.royal_count(&next, us.flip()) < self.royal_count(pos, us.flip()) {
+                return true;
+            }
+        }
+        !self.royal_attacked(&next, us)
+    }
+
+    fn royal_count(&self, pos: &Position, side: Side) -> usize {
+        let cells = self.width as usize * self.height as usize;
+        pos.cells[..cells]
+            .iter()
+            .filter(|c| matches!(c, Some((s, p)) if *s == side && self.pieces[*p as usize].royal))
+            .count()
+    }
+
+    /// The squares a capture on `to` destroys: the capturing piece, and every piece
+    /// within the blast radius except the spared kinds.
+    fn blast(&self, pos: &Position, to: Sq) -> Vec<Sq> {
+        let Some(ex) = &self.explosions else {
+            return Vec::new();
+        };
+        let (cx, cy) = self.coords(to);
+        let r = ex.radius as i32;
+        let mut out = Vec::new();
+        for y in cy - r..=cy + r {
+            for x in cx - r..=cx + r {
+                let Some(sq) = self.square(x, y) else {
+                    continue;
+                };
+                match pos.at(sq) {
+                    Some(_) if sq == to => out.push(sq),
+                    Some((_, p)) if !ex.spare.contains(&(p as usize)) => out.push(sq),
+                    _ => {}
+                }
+            }
+        }
+        out
     }
 
     /// The position after `m`.
@@ -391,14 +439,26 @@ impl Program {
             captured: m.to,
             piece: m.piece,
         });
-        // Moving from, or capturing on, a castling king or rook square ends that right.
+        let blast = if m.capture {
+            self.blast(&next, m.to)
+        } else {
+            Vec::new()
+        };
+        for &sq in &blast {
+            next.cells[sq as usize] = None;
+        }
+        // Moving from, capturing on, or blowing up a castling king or rook square ends
+        // that right.
         for (i, c) in self.castles.iter().enumerate() {
             for side in [Side::White, Side::Black] {
                 let squares = [
                     self.side_square(c.king_from, side),
                     self.side_square(c.rook_from, side),
                 ];
-                if squares.contains(&m.from) || squares.contains(&m.to) {
+                if squares
+                    .iter()
+                    .any(|sq| *sq == m.from || *sq == m.to || blast.contains(sq))
+                {
                     next.castling &= !(1 << (2 * i + side.index()));
                 }
             }
