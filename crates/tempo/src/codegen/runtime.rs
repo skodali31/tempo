@@ -348,9 +348,13 @@ fn keep_royals_safe(pos: &Position, out: &mut Vec<Move>) {
         }
         let mut squares = royals(&next, us as usize);
         // Out of check, an ordinary move by a non-royal piece can only expose a royal
-        // piece along a line through the square it left. An explosion can open more.
-        let only_line =
-            !in_check && !explodes && m.kind <= CAPTURE && ROYAL & (1 << m.piece) == 0;
+        // piece along a line through the square it left. An explosion can open more, and
+        // a promotion can create a new royal piece.
+        let only_line = !in_check
+            && !explodes
+            && m.kind <= CAPTURE
+            && m.promotion == NONE
+            && ROYAL & (1 << m.piece) == 0;
         while squares != 0 {
             let sq = squares.trailing_zeros() as u8;
             squares &= squares - 1;

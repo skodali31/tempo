@@ -59,3 +59,20 @@ fn a_promotion_choice_named_twice_is_one_move() {
     let names = start_moves(&program);
     assert_eq!(names.iter().filter(|n| n.starts_with("c2c3")).count(), 1);
 }
+
+#[test]
+fn promoting_to_a_royal_piece_must_leave_it_safe() {
+    // The pawn may promote to a second king, but not onto a square the rook attacks.
+    let program = load(
+        r#"game "Royal promotion"
+        board 4 by 4
+        piece king K { step all royal }
+        piece pawn P { step forward promote on rank 4 to king rook }
+        piece rook R { slide orthogonal }
+        setup "1r2/P3/4/3K"
+        win by capturing king"#,
+    );
+    let names = start_moves(&program);
+    assert!(names.contains(&"a3a4r".to_string()));
+    assert!(!names.contains(&"a3a4k".to_string()));
+}

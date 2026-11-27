@@ -811,6 +811,14 @@ impl Vm {
             if self.explodes(m) {
                 return self.blast_keeps_royals_safe(pos, m, scratch, royals.len(), theirs);
             }
+            // A promotion can make a piece royal, or stop it being royal, so look at the
+            // whole position after it.
+            if m.promotion.is_some() {
+                self.make_into(pos, m, scratch);
+                let safe = !self.royal_attacked(scratch, us);
+                scratch.cells.copy_from_slice(&pos.cells);
+                return safe;
+            }
             let only_opened_line =
                 !in_check && m.kind == MoveKind::Normal && self.royal & (1 << m.piece) == 0;
             self.place(pos, m, &mut scratch.cells);
