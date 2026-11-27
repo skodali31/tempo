@@ -37,6 +37,25 @@ pub struct Move {
     pub passed: Option<Sq>,
 }
 
+/// How a game ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Win(Side, WinReason),
+    Draw,
+}
+
+/// Which `win` line decided the game. Pieces are indexes into [`Program::pieces`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WinReason {
+    Checkmate,
+    /// The winner ran out of moves (`win by no-moves`).
+    NoMoves,
+    /// The loser has no piece of this kind left.
+    Captured(usize),
+    /// The winner's piece of this kind reached a goal square.
+    Reached(usize),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct EnPassant {
     pub(crate) square: Sq,
@@ -362,6 +381,40 @@ impl Program {
                 })
             }
             WinRule::Checkmate | WinRule::NoMoves => false,
+        })
+    }
+
+    /// How the game has ended, or `None` while it goes on. `moves` must be the legal moves
+    /// in `pos`. A game whose rules say nothing about a player without moves is a draw.
+    pub fn outcome(&self, pos: &Position, moves: &[Move]) -> Option<Outcome> {
+        let cells = &pos.cells[..self.width as usize * self.height as usize];
+        for rule in &self.wins {
+            match rule {
+                WinRule::Capturing(piece) if !cells.contains(&Some((pos.side, *piece as u8))) => {
+                    return Some(Outcome::Win(pos.side.flip(), WinReason::Captured(*piece)));
+                }
+                WinRule::Reaching { squares, piece } => {
+                    for side in [pos.side.flip(), pos.side] {
+                        let there =
+                            |&s| pos.at(self.side_square(s, side)) == Some((side, *piece as u8));
+                        if squares.iter().any(there) {
+                            return Some(Outcome::Win(side, WinReason::Reached(*piece)));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !moves.is_empty() {
+            return None;
+        }
+        let checked = self.pieces.iter().any(|p| p.royal) && self.in_check(pos);
+        Some(if self.wins.contains(&WinRule::NoMoves) {
+            Outcome::Win(pos.side, WinReason::NoMoves)
+        } else if checked && self.wins.contains(&WinRule::Checkmate) {
+            Outcome::Win(pos.side.flip(), WinReason::Checkmate)
+        } else {
+            Outcome::Draw
         })
     }
 

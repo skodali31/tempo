@@ -114,3 +114,41 @@ fn king_of_the_hill_ends_when_a_king_reaches_the_center() {
     assert!(!program.game_over(&pos));
     assert_eq!(program.legal_moves(&pos).len(), 20);
 }
+
+/// The result of a finished game, for each kind of `win` line.
+#[test]
+fn outcomes_name_the_winner_and_the_reason() {
+    use tempo::check::Side::{Black, White};
+    use tempo::interp::{Outcome, WinReason};
+    let outcome = |file: &str, fen: &str| {
+        let program = load(file);
+        let pos = program.position_from_fen(fen).unwrap();
+        program.outcome(&pos, &program.legal_moves(&pos))
+    };
+    // Fool's mate.
+    let mate = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    assert_eq!(
+        outcome("chess.tempo", mate),
+        Some(Outcome::Win(Black, WinReason::Checkmate))
+    );
+    assert_eq!(
+        outcome("chess.tempo", "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"),
+        Some(Outcome::Draw)
+    );
+    assert_eq!(outcome("chess.tempo", START), None);
+    let hill = "rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1BNR b kq - 0 1";
+    assert_eq!(
+        outcome("king_of_the_hill.tempo", hill),
+        Some(Outcome::Win(White, WinReason::Reached(5)))
+    );
+    // White's last piece is gone, so White has no moves and wins.
+    assert_eq!(
+        outcome("antichess.tempo", "8/8/8/8/8/8/8/7k w - - 0 1"),
+        Some(Outcome::Win(White, WinReason::NoMoves))
+    );
+    // Black's king was blown up.
+    assert_eq!(
+        outcome("atomic.tempo", "8/8/8/8/8/8/8/4K3 b - - 0 1"),
+        Some(Outcome::Win(White, WinReason::Captured(5)))
+    );
+}
