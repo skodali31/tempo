@@ -1,0 +1,191 @@
+import { useEffect, useRef, useState } from "react";
+import { Board } from "./Board";
+import { Editor, type EditorHandle } from "./Editor";
+import { EXAMPLES } from "./examples";
+import { compile, stateOf, type Game, type Problem, type State } from "./tempo";
+
+const SAVED = "tempo-playground-source";
+
+function load(): string {
+  try {
+    return localStorage.getItem(SAVED) ?? EXAMPLES[0].source;
+  } catch {
+    return EXAMPLES[0].source;
+  }
+}
+
+function save(source: string) {
+  try {
+    localStorage.setItem(SAVED, source);
+  } catch {
+    // Private windows may refuse; the page works the same without it.
+  }
+}
+
+export function App() {
+  const [source, setSource] = useState(load);
+  const [problems, setProblems] = useState<Problem[]>([]);
+  const [state, setState] = useState<State | null>(null);
+  const [ms, setMs] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [perft, setPerft] = useState<string | null>(null);
+  const game = useRef<Game | null>(null);
+  const editor = useRef<EditorHandle>(null);
+
+  // Recompile shortly after each edit. The moves played so far are replayed on the new
+  // game for as long as they're still legal, so a rule can be changed mid-game.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      save(source);
+      const result = compile(source);
+      setMs(result.ms);
+      if (!result.ok) {
+        setProblems(result.problems);
+        return;
+      }
+      const history = game.current ? stateOf(game.current).history : [];
+      game.current?.free();
+      game.current = result.game;
+      for (const m of history) if (!result.game.play(m)) break;
+      setProblems([]);
+      setPerft(null);
+      setState(stateOf(result.game));
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [source]);
+
+  const update = () => {
+    if (game.current) setState(stateOf(game.current));
+    setPerft(null);
+  };
+
+  const countMoves = () => {
+    if (!game.current) return;
+    const lines: string[] = [];
+    for (let depth = 1; depth <= 4; depth++) {
+      const start = performance.now();
+      const n = game.current.perft(depth);
+      const t = performance.now() - start;
+      lines.push(`${depth}: ${n.toLocaleString()} (${t.toFixed(0)} ms)`);
+      if (t > 1500) break;
+    }
+    setPerft(lines.join("\n"));
+  };
+
+  const stale = problems.length > 0;
+  const status = !state
+    ? ""
+    : state.outcome
+      ? state.outcome.text
+      : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
+
+  return (
+    <div className="app">
+      <header>
+        <h1>
+          Tempo <span>playground</span>
+        </h1>
+        <label>
+          Example{" "}
+          <select
+            value=""
+            onChange={(e) => {
+              const ex = EXAMPLES.find((x) => x.name === e.target.value);
+              if (!ex) return;
+              if (ex.source === source) {
+                game.current?.reset();
+                update();
+                return;
+              }
+              // A different game starts from its first move.
+              game.current?.free();
+              game.current = null;
+              setSource(ex.source);
+            }}
+          >
+            <option value="">Load a game…</option>
+            {EXAMPLES.map((ex) => (
+              <option key={ex.name}>{ex.name}</option>
+            ))}
+          </select>
+        </label>
+      </header>
+
+      <main>
+        <section className="left">
+          <Editor ref={editor} value={source} problems={problems} onChange={setSource} />
+          <div className={`problems${stale ? " has" : ""}`} aria-live="polite">
+            {stale ? (
+              problems.map((p, i) => (
+                <button key={i} className="problem" onClick={() => editor.current?.goTo(p.line, p.col)}>
+                  <pre>{p.rendered}</pre>
+                </button>
+              ))
+            ) : (
+              <p className="ok">
+                Rules compiled in {ms < 1 ? "under 1" : ms.toFixed(0)} ms. Edit them and the
+                board follows.
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section className="right">
+          {state && (
+            <>
+              <div className="title">
+                <h2>{state.name}</h2>
+                <p className={`status${state.outcome ? " over" : ""}`}>{status}</p>
+              </div>
+              <Board
+                key={state.history.length + state.name}
+                state={state}
+                flipped={flipped}
+                stale={stale}
+                onMove={(m) => {
+                  game.current?.play(m);
+                  update();
+                }}
+              />
+              {stale && <p className="note">Fix the errors to update the board.</p>}
+              <div className="controls">
+                <button
+                  disabled={stale || state.history.length === 0}
+                  onClick={() => {
+                    game.current?.undo();
+                    update();
+                  }}
+                >
+                  Take back
+                </button>
+                <button
+                  disabled={stale || state.history.length === 0}
+                  onClick={() => {
+                    game.current?.reset();
+                    update();
+                  }}
+                >
+                  Start over
+                </button>
+                <button onClick={() => setFlipped(!flipped)}>Flip board</button>
+                <button disabled={stale} onClick={countMoves} title="Count move sequences (perft)">
+                  Count moves
+                </button>
+              </div>
+              {perft && (
+                <pre className="perft" aria-label="Move sequences by depth">
+                  {perft}
+                </pre>
+              )}
+              <ol className="history" aria-label="Moves played">
+                {state.history.map((m, i) => (
+                  <li key={i}>{m}</li>
+                ))}
+              </ol>
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

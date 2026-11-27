@@ -10,7 +10,8 @@ scratch for each idea, you describe the rules and Tempo does the rest.
 > **Status:** in progress. Tempo can read a rules file and generate every legal move from
 > it in all three modes, including the full rules of King of the Hill, Antichess, and
 > Atomic, and agrees with Fairy-Stockfish on every variant. A fuzzer writes random rules
-> files to hunt for crashes and disagreements. Next: the web playground.
+> files to hunt for crashes and disagreements. A web playground lets you edit rules and
+> play the result in your browser. Next: the block-based beginner mode.
 
 ## What a rules file looks like
 
@@ -79,7 +80,8 @@ error: expected a direction, found 'diagnol'
 - [x] Variants: King of the Hill, Antichess (forced captures), and Atomic (explosions)
 - [x] Testing every variant against Fairy-Stockfish
 - [x] A fuzzer that writes random rules files
-- [ ] The web playground, with a block-based beginner mode
+- [x] The web playground: edit rules and play the game in your browser
+- [ ] A block-based beginner mode for the playground
 
 ## Results so far
 
@@ -118,6 +120,15 @@ piece's rules reach the same square, a promotion choice named twice counting twi
 piece promoting into a royal piece on an attacked square in two of the modes, and
 castling setups that made no sense. All are fixed, with a small test for each.
 
+### Playground
+
+The playground runs Tempo itself in the browser, compiled to WebAssembly. The Tempo part
+of the page is 188 KB (73 KB compressed), and an edited rules file turns into a playable
+board in a few milliseconds, so the board updates as you type. If you change a rule
+mid-game, the moves played so far are replayed under the new rules for as long as they're
+still legal. Mistakes are underlined in the editor with the same messages the command
+line gives.
+
 ## Try it
 
 You need [Rust](https://rustup.rs/). Then, from this folder:
@@ -147,6 +158,15 @@ cargo run --release --bin tempo-fuzz
 # Check every example game against Fairy-Stockfish (install it first, for example with
 # `brew install fairy-stockfish`)
 cargo run --release --bin fairy-compare
+```
+
+To run the playground you also need [Node.js](https://nodejs.org/), the Rust WebAssembly
+target, and wasm-bindgen:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130
+cd web && npm install && npm run dev
 ```
 
 Counting move sequences like this is called **perft**. Chess programmers use it to test
