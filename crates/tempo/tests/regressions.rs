@@ -45,3 +45,17 @@ fn two_moves_to_the_same_square_are_one_move() {
     let names = start_moves(&program);
     assert_eq!(names.iter().filter(|n| *n == "a4a1").count(), 1);
 }
+
+#[test]
+fn a_promotion_choice_named_twice_is_one_move() {
+    let program = load(
+        r#"game "Twice"
+        board 3 by 3
+        piece king K { step all royal }
+        piece pawn P { step forward promote on rank 3 to king king }
+        setup "k2/2P/K2"
+        win by capturing king"#,
+    );
+    let names = start_moves(&program);
+    assert_eq!(names.iter().filter(|n| n.starts_with("c2c3")).count(), 1);
+}

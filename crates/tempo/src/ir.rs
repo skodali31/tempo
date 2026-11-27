@@ -171,7 +171,16 @@ pub fn lower(rules: &Rules) -> Program {
                 symbol: p.symbol,
                 royal: p.royal,
                 atoms,
-                promotion: p.promotion.as_ref().map(|pr| (pr.rank, pr.to.clone())),
+                // A piece named twice in a promotion list is still one choice.
+                promotion: p.promotion.as_ref().map(|pr| {
+                    let mut to: Vec<usize> = Vec::new();
+                    for &t in &pr.to {
+                        if !to.contains(&t) {
+                            to.push(t);
+                        }
+                    }
+                    (pr.rank, to)
+                }),
             }
         })
         .collect();
