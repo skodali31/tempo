@@ -21,6 +21,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tempo-fuzz"
+version = "0.1.0"
+dependencies = [
+ "tempo",
+]
+
+[[package]]
 name = "tempo-native"
 version = "0.1.0"
 dependencies = [
