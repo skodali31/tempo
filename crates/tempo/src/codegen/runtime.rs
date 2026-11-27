@@ -289,8 +289,40 @@ pub fn legal_moves_into(pos: &Position, out: &mut Vec<Move>) {
     if ROYAL != 0 {
         keep_royals_safe(pos, out);
     }
+    if REPEATS {
+        merge_repeats(out);
+    }
     if FORCED_CAPTURES && out.iter().any(Move::is_capture) {
         out.retain(Move::is_capture);
+    }
+}
+
+/// Lists each move once when two of a piece's moves land on the same square. A move is its
+/// from square, to square, and promotion; when the copies differ, the one that does more
+/// wins: en passant, then castling, then a step that allows en passant.
+fn merge_repeats(moves: &mut Vec<Move>) {
+    fn rank(m: &Move) -> u8 {
+        match m.kind {
+            EN_PASSANT => 3,
+            CASTLE => 2,
+            _ => (m.passed != NONE) as u8,
+        }
+    }
+    let mut i = 0;
+    while i < moves.len() {
+        let m = moves[i];
+        match moves[..i]
+            .iter()
+            .position(|k| (k.from, k.to, k.promotion) == (m.from, m.to, m.promotion))
+        {
+            Some(j) => {
+                if rank(&m) > rank(&moves[j]) {
+                    moves[j] = m;
+                }
+                moves.remove(i);
+            }
+            None => i += 1,
+        }
     }
 }
 

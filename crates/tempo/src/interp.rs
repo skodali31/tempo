@@ -376,10 +376,38 @@ impl Program {
         if self.pieces.iter().any(|p| p.royal) {
             moves.retain(|m| self.keeps_royals_safe(pos, m));
         }
+        if self.repeats {
+            self.merge_repeats(&mut moves);
+        }
         if self.forced_captures && moves.iter().any(|m| m.capture) {
             moves.retain(|m| m.capture);
         }
         moves
+    }
+
+    /// Lists each move once when two of a piece's moves land on the same square. A move
+    /// is its from square, to square, and promotion; when the copies differ, the one that
+    /// does more wins: en passant, then castling, then a step that allows en passant.
+    pub fn merge_repeats(&self, moves: &mut Vec<Move>) {
+        fn rank(m: &Move) -> u8 {
+            match m.kind {
+                MoveKind::EnPassant { .. } => 3,
+                MoveKind::Castle { .. } => 2,
+                MoveKind::Normal => m.passed.is_some() as u8,
+            }
+        }
+        let mut kept: Vec<Move> = Vec::with_capacity(moves.len());
+        for &m in moves.iter() {
+            match kept
+                .iter_mut()
+                .find(|k| (k.from, k.to, k.promotion) == (m.from, m.to, m.promotion))
+            {
+                Some(k) if rank(&m) > rank(k) => *k = m,
+                Some(_) => {}
+                None => kept.push(m),
+            }
+        }
+        *moves = kept;
     }
 
     /// Whether `m` leaves the mover's royal pieces safe. With explosions, a capture may

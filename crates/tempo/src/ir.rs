@@ -54,6 +54,62 @@ pub struct Program {
     pub explosions: Option<Explosions>,
     pub wins: Vec<WinRule>,
     pub draws: Vec<DrawDef>,
+    /// Whether two of a piece's moves can land on the same square, or a castling move
+    /// can share its squares with an ordinary king move. Then the same move can come up
+    /// twice and must be listed once (see [`Program::merge_repeats`]).
+    pub repeats: bool,
+}
+
+/// Every jump an atom can make, for White, on a board `longest` squares across.
+fn displacements(a: &Atom, longest: i32) -> Vec<(i32, i32)> {
+    let (dx, dy) = (a.dx as i32, a.dy as i32);
+    match a.reach {
+        Reach::Leap => vec![(dx, dy)],
+        Reach::Ride { max } => (1..=(max as i32).min(longest))
+            .map(|k| (k * dx, k * dy))
+            .collect(),
+        Reach::Run { distance } => vec![(distance as i32 * dx, distance as i32 * dy)],
+    }
+}
+
+/// Whether two atoms can produce the same move: a quiet-only and a capture-only atom never
+/// can, and neither can atoms limited to different starting ranks.
+fn may_overlap(a: &Atom, b: &Atom, longest: i32) -> bool {
+    let modes = matches!(
+        (a.mode, b.mode),
+        (MoveMode::Quiet, MoveMode::Capture) | (MoveMode::Capture, MoveMode::Quiet)
+    );
+    let ranks = matches!((a.from_rank, b.from_rank), (Some(x), Some(y)) if x != y);
+    if modes || ranks {
+        return false;
+    }
+    let jumps = displacements(b, longest);
+    displacements(a, longest).iter().any(|d| jumps.contains(d))
+}
+
+fn find_repeats(program: &Program) -> bool {
+    let longest = program.width.max(program.height) as i32;
+    let pieces = program.pieces.iter().any(|p| {
+        p.atoms
+            .iter()
+            .enumerate()
+            .any(|(i, a)| p.atoms[i + 1..].iter().any(|b| may_overlap(a, b, longest)))
+    });
+    let castles = program.castles.iter().any(|c| {
+        let at = c.king_from.1 as usize * program.width as usize + c.king_from.0 as usize;
+        let Some((_, king)) = program.setup[at] else {
+            return false;
+        };
+        let jump = (
+            c.king_to.0 as i32 - c.king_from.0 as i32,
+            c.king_to.1 as i32 - c.king_from.1 as i32,
+        );
+        program.pieces[king]
+            .atoms
+            .iter()
+            .any(|a| a.mode != MoveMode::Capture && displacements(a, longest).contains(&jump))
+    });
+    pieces || castles
 }
 
 /// All sign and axis swaps of a (dx, dy) jump, without duplicates.
@@ -119,7 +175,7 @@ pub fn lower(rules: &Rules) -> Program {
             }
         })
         .collect();
-    Program {
+    let mut program = Program {
         name: rules.name.clone(),
         width: rules.width,
         height: rules.height,
@@ -131,7 +187,10 @@ pub fn lower(rules: &Rules) -> Program {
         explosions: rules.explosions.clone(),
         wins: rules.wins.clone(),
         draws: rules.draws.clone(),
-    }
+        repeats: false,
+    };
+    program.repeats = find_repeats(&program);
+    program
 }
 
 #[cfg(test)]

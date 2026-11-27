@@ -245,6 +245,8 @@ const ROYAL: u64 = {royal:#x};
 const ALL: u64 = {:#x};
 /// Whether a player who can capture must.
 const FORCED_CAPTURES: bool = {};
+/// Whether the same move can come up twice and must be merged.
+const REPEATS: bool = {};
 ",
             p.name,
             p.width,
@@ -254,6 +256,7 @@ const FORCED_CAPTURES: bool = {};
             symbols.join(", "),
             self.all_squares(),
             p.forced_captures,
+            p.repeats,
         );
         self.castles(&mut out);
         self.wins(&mut out);

@@ -45,6 +45,33 @@ fn own_piece(c: u8, side: Side) -> Option<u8> {
     (c != EMPTY && c & (OFF | BLACK) == tag).then(|| (c & 0x3F) - 1)
 }
 
+/// Lists each move once, as in [`Program::merge_repeats`].
+fn merge_repeats(moves: &mut Vec<Move>) {
+    fn rank(m: &Move) -> u8 {
+        match m.kind {
+            MoveKind::EnPassant { .. } => 3,
+            MoveKind::Castle { .. } => 2,
+            MoveKind::Normal => m.passed.is_some() as u8,
+        }
+    }
+    let mut i = 0;
+    while i < moves.len() {
+        let m = moves[i];
+        match moves[..i]
+            .iter()
+            .position(|k| (k.from, k.to, k.promotion) == (m.from, m.to, m.promotion))
+        {
+            Some(j) => {
+                if rank(&m) > rank(&moves[j]) {
+                    moves[j] = m;
+                }
+                moves.remove(i);
+            }
+            None => i += 1,
+        }
+    }
+}
+
 /// One move-generation instruction. `off` is the step added to the square index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Op {
@@ -745,6 +772,9 @@ impl Vm {
         self.pseudo_legal_moves(pos, out);
         if self.royal != 0 {
             self.keep_royals_safe(pos, out, scratch);
+        }
+        if self.program.repeats {
+            merge_repeats(out);
         }
         if self.program.forced_captures && out.iter().any(|m| m.capture) {
             out.retain(|m| m.capture);
