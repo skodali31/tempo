@@ -9,7 +9,8 @@ scratch for each idea, you describe the rules and Tempo does the rest.
 
 > **Status:** in progress. Tempo can read a rules file and generate every legal move from
 > it in all three modes, including the full rules of King of the Hill, Antichess, and
-> Atomic. Next: testing every variant against Fairy-Stockfish.
+> Atomic, and agrees with Fairy-Stockfish on every variant. Next: a fuzzer that writes
+> random rules files to hunt for crashes and disagreements.
 
 ## What a rules file looks like
 
@@ -76,7 +77,7 @@ error: expected a direction, found 'diagnol'
 - [x] The faster mode
 - [x] Turning rules into Rust code, with speed comparisons across all three
 - [x] Variants: King of the Hill, Antichess (forced captures), and Atomic (explosions)
-- [ ] Testing every variant against Fairy-Stockfish
+- [x] Testing every variant against Fairy-Stockfish
 - [ ] The web playground, with a block-based beginner mode
 
 ## Results so far
@@ -105,6 +106,7 @@ yourself.
 | Published counts | All 6 standard test positions match their published move counts in every mode: up to 200 million positions each for the faster mode and the generated code, 20 million for the simple mode, and about 594 million in total for the hand-written engine |
 | Variant counts | Antichess and Atomic match their published move counts in every mode: from the start position for both, and in two busy middlegames for Atomic |
 | Modes agree with each other | The faster mode and the generated code produce exactly the same legal moves and positions as the simple mode in every position of 300 random chess games, plus 100 games each of King of the Hill, Antichess, and Atomic |
+| Agrees with Fairy-Stockfish | Chess, King of the Hill, Antichess, and Atomic list exactly the same legal moves as Fairy-Stockfish in every position of 200 random games each (about 86,000 positions), and match its move counts three moves deep every 10 moves (about 62 million move sequences) |
 | Agrees with other engines | The simple mode matches the hand-written engine in every position of 300 random games, and the hand-written engine matches [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions |
 | Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
 
@@ -130,6 +132,10 @@ cargo run --bin tempo -- gen examples/king_of_the_hill.tempo -o king_of_the_hill
 
 # Compare the speed of every mode and the hand-written engine
 cargo run --release --bin compare
+
+# Check every example game against Fairy-Stockfish (install it first, for example with
+# `brew install fairy-stockfish`)
+cargo run --release --bin fairy-compare
 ```
 
 Counting move sequences like this is called **perft**. Chess programmers use it to test
