@@ -9,8 +9,8 @@ scratch for each idea, you describe the rules and Tempo does the rest.
 
 > **Status:** in progress. Tempo can read a rules file and generate every legal move from
 > it in all three modes, including the full rules of King of the Hill, Antichess, and
-> Atomic, and agrees with Fairy-Stockfish on every variant. Next: a fuzzer that writes
-> random rules files to hunt for crashes and disagreements.
+> Atomic, and agrees with Fairy-Stockfish on every variant. A fuzzer writes random rules
+> files to hunt for crashes and disagreements. Next: the web playground.
 
 ## What a rules file looks like
 
@@ -78,6 +78,7 @@ error: expected a direction, found 'diagnol'
 - [x] Turning rules into Rust code, with speed comparisons across all three
 - [x] Variants: King of the Hill, Antichess (forced captures), and Atomic (explosions)
 - [x] Testing every variant against Fairy-Stockfish
+- [x] A fuzzer that writes random rules files
 - [ ] The web playground, with a block-based beginner mode
 
 ## Results so far
@@ -91,8 +92,8 @@ million in total, on an Apple M1 using one core:
 | Mode | Positions per second | Compared with the one above |
 |---|---|---|
 | Simple mode (reads the rules as it goes) | 3.2 million | |
-| Faster mode (instructions for a small virtual machine) | 36 million | 11 times faster |
-| Generated Rust code | 64 million | 1.8 times faster |
+| Faster mode (instructions for a small virtual machine) | 34 million | 10 times faster |
+| Generated Rust code | 62 million | 1.8 times faster |
 | Hand-written chess engine | 63 million | about the same |
 
 So Tempo's generated code is as fast as an engine written by hand for chess alone, while
@@ -108,7 +109,14 @@ yourself.
 | Modes agree with each other | The faster mode and the generated code produce exactly the same legal moves and positions as the simple mode in every position of 300 random chess games, plus 100 games each of King of the Hill, Antichess, and Atomic |
 | Agrees with Fairy-Stockfish | Chess, King of the Hill, Antichess, and Atomic list exactly the same legal moves as Fairy-Stockfish in every position of 200 random games each (about 86,000 positions), and match its move counts three moves deep every 10 moves (about 62 million move sequences) |
 | Agrees with other engines | The simple mode matches the hand-written engine in every position of 300 random games, and the hand-written engine matches [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions |
-| Clear errors | 25 out of 25 deliberately broken rules files get an error that points to the right line and explains the problem |
+| Random games | The fuzzer wrote 23,000 random games with their own pieces, boards, and rules. The simple and faster modes agreed on all 3.2 million positions it played through, and on 600 million perft move sequences. 64 more random games are compiled to Rust on every build and tested against the simple mode |
+| No crashes | 92,000 deliberately mangled rules files all got error messages, never a crash |
+| Clear errors | 29 out of 29 deliberately broken rules files get an error that points to the right line and explains the problem |
+
+The fuzzer earned its keep right away. It found a move listed twice when two of a
+piece's rules reach the same square, a promotion choice named twice counting twice, a
+piece promoting into a royal piece on an attacked square in two of the modes, and
+castling setups that made no sense. All are fixed, with a small test for each.
 
 ## Try it
 
@@ -132,6 +140,9 @@ cargo run --bin tempo -- gen examples/king_of_the_hill.tempo -o king_of_the_hill
 
 # Compare the speed of every mode and the hand-written engine
 cargo run --release --bin compare
+
+# Fuzz: write 2,000 random games and check them (add --seed N to replay one)
+cargo run --release --bin tempo-fuzz
 
 # Check every example game against Fairy-Stockfish (install it first, for example with
 # `brew install fairy-stockfish`)
