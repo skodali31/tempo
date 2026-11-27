@@ -33,4 +33,5 @@ version = "0.1.0"
 dependencies = [
  "tempo",
  "tempo-baseline",
+ "tempo-fuzz",
 ]

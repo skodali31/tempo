@@ -15,5 +15,10 @@ tempo = { path = "../tempo" }
 tempo-baseline = { path = "../baseline" }
 
 [build-dependencies]
-# The build script runs the code generator on each example game.
+# The build script runs the code generator on each example game, and on random games.
 tempo = { path = "../tempo" }
+tempo-fuzz = { path = "../fuzz" }
+
+[dev-dependencies]
+# For the random games compiled at build time: their rules files, to test against.
+tempo-fuzz = { path = "../fuzz" }

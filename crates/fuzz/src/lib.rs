@@ -5,12 +5,19 @@
 //!   random games: deleting, repeating, and swapping words, and putting in extreme numbers.
 //! - **The modes agree.** A random game that passes the checker must produce exactly the
 //!   same legal moves, check status, and positions in the simple mode and the faster mode
-//!   in random games, and the same perft counts.
+//!   in random games, and the same perft counts. (The generated Rust code is checked
+//!   against the simple mode by the `tempo-native` tests, on random games compiled at
+//!   build time.)
 //!
 //! Every random choice comes from a seed, so any failure can be replayed exactly.
 
 use tempo::check::Side;
 use tempo::{Program, Vm};
+
+/// The random games that `tempo-native` compiles to Rust at build time: this many,
+/// with seeds counting up from `COMPILED_FIRST_SEED`, on boards of at most 64 squares.
+pub const COMPILED_GAMES: u64 = 64;
+pub const COMPILED_FIRST_SEED: u64 = 1_000_000;
 
 /// A small deterministic random number generator.
 #[derive(Clone, Debug)]
