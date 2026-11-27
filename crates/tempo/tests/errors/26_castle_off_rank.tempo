@@ -1,0 +1,8 @@
+# expect line 7: castling squares must all be on the same rank
+game "Castle"
+board 8 by 8
+piece king K { step all royal }
+piece rook R { slide orthogonal }
+setup "k7/8/8/8/8/8/8/4K2R"
+castle kingside king e1 g2 rook h1 f1
+win by checkmate

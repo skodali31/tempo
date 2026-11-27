@@ -718,6 +718,55 @@ impl Checker {
             ));
             return None;
         }
+        if [king_to, rook_from, rook_to]
+            .iter()
+            .any(|sq| sq.1 != king_from.1)
+        {
+            self.error(
+                Diagnostic::new(
+                    "castling squares must all be on the same rank",
+                    c.king_from.span.to(c.rook_to.span),
+                )
+                .with_help("the king and the other piece both move along one rank"),
+            );
+            return None;
+        }
+        if king_to == king_from {
+            self.error(Diagnostic::new(
+                "castling must move the king",
+                c.king_to.span,
+            ));
+            return None;
+        }
+        if rook_to == king_to {
+            self.error(Diagnostic::new(
+                format!(
+                    "the king and the other piece can't both end on {}",
+                    square_name(king_to)
+                ),
+                c.rook_to.span,
+            ));
+            return None;
+        }
+        if let Some(other) = rules
+            .castles
+            .iter()
+            .find(|e| e.king_from == king_from && e.king_to == king_to)
+        {
+            self.error(
+                Diagnostic::new(
+                    format!(
+                        "castling '{}' already moves the king from {} to {}",
+                        other.name,
+                        square_name(king_from),
+                        square_name(king_to)
+                    ),
+                    c.king_to.span,
+                )
+                .with_help("each castling move needs its own king destination"),
+            );
+            return None;
+        }
         let at = |sq: Square| rules.setup[sq.1 as usize * w as usize + sq.0 as usize];
         let describe = |sq: Square| match at(sq) {
             None => "empty".to_string(),

@@ -1,0 +1,9 @@
+# expect line 8: castling 'kingside' already moves the king from e1 to g1
+game "Castle"
+board 8 by 8
+piece king K { step all royal }
+piece rook R { slide orthogonal }
+setup "k7/8/8/8/8/8/8/R3K2R"
+castle kingside king e1 g1 rook h1 f1
+castle other king e1 g1 rook a1 d1
+win by checkmate
