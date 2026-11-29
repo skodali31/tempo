@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Board } from "./Board";
 import { Editor, type EditorHandle } from "./Editor";
 import { EXAMPLES } from "./examples";
-import { compile, stateOf, type Game, type Problem, type State } from "./tempo";
+import type { Item } from "./outline";
+import { compile, outlineOf, stateOf, type Game, type Problem, type State } from "./tempo";
+
+// Blockly is large, so the block editor loads only when it's first opened.
+const BlocksView = lazy(() => import("./BlocksView"));
 
 const SAVED = "tempo-playground-source";
 
@@ -31,6 +35,16 @@ export function App() {
   const [perft, setPerft] = useState<string | null>(null);
   const game = useRef<Game | null>(null);
   const editor = useRef<EditorHandle>(null);
+  // The block editor, when it's open: the outline it started from, and a number that
+  // changes whenever it must start over from new text.
+  const [blocks, setBlocks] = useState<{ start: Item[]; key: number } | null>(null);
+  const [cantSwitch, setCantSwitch] = useState(false);
+
+  const openBlocks = (text: string) => {
+    const result = outlineOf(text);
+    setCantSwitch(!result.ok);
+    if (result.ok) setBlocks({ start: result.items, key: Date.now() });
+  };
 
   // Recompile shortly after each edit. The moves played so far are replayed on the new
   // game for as long as they're still legal, so a rule can be changed mid-game.
@@ -101,6 +115,7 @@ export function App() {
               game.current?.free();
               game.current = null;
               setSource(ex.source);
+              if (blocks) openBlocks(ex.source);
             }}
           >
             <option value="">Load a game…</option>
@@ -111,9 +126,29 @@ export function App() {
         </label>
       </header>
 
-      <main>
+      <main className={blocks ? "with-blocks" : undefined}>
         <section className="left">
-          <Editor ref={editor} value={source} problems={problems} onChange={setSource} />
+          <div className="tabs" role="tablist">
+            <button role="tab" aria-selected={!blocks} onClick={() => setBlocks(null)}>
+              Text
+            </button>
+            <button role="tab" aria-selected={!!blocks} onClick={() => blocks || openBlocks(source)}>
+              Blocks
+            </button>
+            {cantSwitch && !blocks && (
+              <span className="tab-note">Fix the syntax error below to switch to blocks.</span>
+            )}
+          </div>
+          {blocks ? (
+            <>
+              <Suspense fallback={<div className="blocks loading">Loading blocks…</div>}>
+                <BlocksView key={blocks.key} start={blocks.start} problems={problems} onChange={setSource} />
+              </Suspense>
+              <Editor ref={editor} value={source} problems={problems} onChange={setSource} readOnly short />
+            </>
+          ) : (
+            <Editor ref={editor} value={source} problems={problems} onChange={setSource} />
+          )}
           <div className={`problems${stale ? " has" : ""}`} aria-live="polite">
             {stale ? (
               problems.map((p, i) => (

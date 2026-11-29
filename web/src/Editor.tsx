@@ -12,6 +12,10 @@ interface Props {
   value: string;
   problems: Problem[];
   onChange(value: string): void;
+  /** For showing the text the blocks write. */
+  readOnly?: boolean;
+  /** A shorter editor, under the blocks. */
+  short?: boolean;
 }
 
 /** Character offset of a 1-based line and column. */
@@ -48,7 +52,7 @@ function marked(text: string, problems: Problem[]): ReactNode[] {
 }
 
 export const Editor = forwardRef<EditorHandle, Props>(function Editor(
-  { value, problems, onChange },
+  { value, problems, onChange, readOnly = false, short = false },
   ref,
 ) {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -81,7 +85,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(
   const count = value.split("\n").length;
 
   return (
-    <div className="editor">
+    <div className={`editor${short ? " short" : ""}`}>
       <div className="gutter" ref={gutter} aria-hidden>
         {Array.from({ length: count }, (_, i) => (
           <div key={i} className={bad.has(i + 1) ? "bad" : undefined}>
@@ -99,12 +103,13 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"
-          aria-label="Rules file"
+          aria-label={readOnly ? "Rules file written by the blocks" : "Rules file"}
+          readOnly={readOnly}
           onChange={(e) => onChange(e.target.value)}
           onScroll={syncScroll}
           onKeyDown={(e) => {
             // Tab inserts two spaces instead of leaving the editor.
-            if (e.key !== "Tab" || e.shiftKey) return;
+            if (readOnly || e.key !== "Tab" || e.shiftKey) return;
             e.preventDefault();
             const el = e.currentTarget;
             const { selectionStart: s, selectionEnd: t } = el;

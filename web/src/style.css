@@ -90,8 +90,13 @@ main {
   align-items: start;
 }
 
+main.with-blocks {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
 @media (max-width: 860px) {
-  main {
+  main,
+  main.with-blocks {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -430,4 +435,60 @@ button:disabled {
 .fatal {
   padding: 24px;
   color: var(--bad);
+}
+
+/* Text and Blocks tabs */
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.tabs button {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 12px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tab-note {
+  color: var(--bad);
+  font-size: 13px;
+  margin-left: 6px;
+}
+
+.blocks {
+  height: min(52vh, 520px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.blocks.loading {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.editor.short {
+  height: min(24vh, 220px);
+}
+
+@media (max-width: 860px) {
+  .blocks {
+    height: 60vh;
+  }
 }

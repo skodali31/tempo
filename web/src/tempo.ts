@@ -1,5 +1,6 @@
 // Typed access to Tempo's WebAssembly build (crates/web).
-import init, { Game, check } from "./wasm/tempo_web.js";
+import init, { Game, check, outline } from "./wasm/tempo_web.js";
+import type { Item } from "./outline";
 
 export type Side = "white" | "black";
 
@@ -67,6 +68,15 @@ export function compile(source: string): Compiled {
 
 export function problems(source: string): Problem[] {
   return JSON.parse(check(source));
+}
+
+/** A rules file as an outline for the block editor, or the syntax error in the way. */
+export function outlineOf(source: string): { ok: true; items: Item[] } | { ok: false; problems: Problem[] } {
+  try {
+    return { ok: true, items: JSON.parse(outline(source)) };
+  } catch (e) {
+    return { ok: false, problems: typeof e === "string" ? JSON.parse(e) : [] };
+  }
 }
 
 export function stateOf(game: Game): State {
