@@ -102,6 +102,13 @@ So Tempo's generated code is as fast as an engine written by hand for chess alon
 working from a 35-line rules file. Run `cargo run --release --bin compare` to measure it
 yourself.
 
+Every commit is also checked for speed. CI runs the same comparison and fails if a mode
+gets too slow next to the others: the faster mode must stay at least 6 times faster than
+the simple mode, the generated code at least 1.3 times faster than the faster mode, and at
+least 0.8 times as fast as the hand-written engine. Comparing modes with each other works
+on any machine, unlike fixed speeds. Making the generated code about a quarter slower is
+enough to fail it.
+
 ### Correctness
 
 | What | Result |
@@ -113,6 +120,7 @@ yourself.
 | Agrees with other engines | The simple mode matches the hand-written engine in every position of 300 random games, and the hand-written engine matches [python-chess](https://github.com/niklasf/python-chess) on 1,000 positions |
 | Random games | The fuzzer wrote 23,000 random games with their own pieces, boards, and rules. The simple and faster modes agreed on all 3.2 million positions it played through, and on 600 million perft move sequences. 64 more random games are compiled to Rust on every build and tested against the simple mode |
 | No crashes | 92,000 deliberately mangled rules files all got error messages, never a crash |
+| Wrong counts fail CI | Every commit runs the full test suite, so a change that breaks a move count fails before it can land |
 | Clear errors | 29 out of 29 deliberately broken rules files get an error that points to the right line and explains the problem |
 
 The fuzzer earned its keep right away. It found a move listed twice when two of a
@@ -151,6 +159,9 @@ cargo run --bin tempo -- gen examples/king_of_the_hill.tempo -o king_of_the_hill
 
 # Compare the speed of every mode and the hand-written engine
 cargo run --release --bin compare
+
+# The same, failing if a mode has lost speed against the others (as CI does)
+cargo run --release --bin compare -- --gate
 
 # Fuzz: write 2,000 random games and check them (add --seed N to replay one)
 cargo run --release --bin tempo-fuzz
