@@ -7,11 +7,11 @@ Want knights that can also move like a king? Pieces that explode when they captu
 you win by getting your king to the center? Instead of writing a chess program from
 scratch for each idea, you describe the rules and Tempo does the rest.
 
-> **Status:** in progress. Tempo can read a rules file and generate every legal move from
+> **Status:** every planned piece works. Tempo can read a rules file and generate every legal move from
 > it in all three modes, including the full rules of King of the Hill, Antichess, and
 > Atomic, and agrees with Fairy-Stockfish on every variant. A fuzzer writes random rules
 > files to hunt for crashes and disagreements. A web playground lets you edit rules and
-> play the result in your browser. Next: the block-based beginner mode.
+> play the result in your browser, by typing or with drag-and-drop blocks.
 
 ## What a rules file looks like
 
@@ -81,7 +81,7 @@ error: expected a direction, found 'diagnol'
 - [x] Testing every variant against Fairy-Stockfish
 - [x] A fuzzer that writes random rules files
 - [x] The web playground: edit rules and play the game in your browser
-- [ ] A block-based beginner mode for the playground
+- [x] A block-based beginner mode for the playground
 
 ## Results so far
 
@@ -137,6 +137,14 @@ mid-game, the moves played so far are replayed under the new rules for as long a
 still legal. Mistakes are underlined in the editor with the same messages the command
 line gives.
 
+Beginners can switch to blocks instead of typing. Each block is one line of the rules
+file, and the file is rewritten from the blocks after every change, so the text and the
+board follow along as blocks are dragged in. Switching back and forth loses nothing but
+comments at the end of a line: all four example games come back from blocks as the same
+game, comments included. A mistake shows up as a warning on the block that caused it.
+The block editor is the biggest part of the page (200 KB compressed), so it only loads
+when someone opens it.
+
 ## Try it
 
 You need [Rust](https://rustup.rs/). Then, from this folder:
@@ -178,6 +186,9 @@ target, and wasm-bindgen:
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130
 cd web && npm install && npm run dev
+
+# The playground's own tests (from this folder)
+npm --prefix web test
 ```
 
 Counting move sequences like this is called **perft**. Chess programmers use it to test
