@@ -30,7 +30,8 @@ export function App() {
   const [source, setSource] = useState(load);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [state, setState] = useState<State | null>(null);
-  const [ms, setMs] = useState(0);
+  // How long the last compile took; null until the first one.
+  const [ms, setMs] = useState<number | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [perft, setPerft] = useState<string | null>(null);
   const game = useRef<Game | null>(null);
@@ -157,10 +158,12 @@ export function App() {
                 </button>
               ))
             ) : (
-              <p className="ok">
-                Rules compiled in {ms < 1 ? "under 1" : ms.toFixed(0)} ms. Edit them and the
-                board follows.
-              </p>
+              ms !== null && (
+                <p className="ok">
+                  Rules compiled in {ms < 1 ? "under 1" : ms.toFixed(0)} ms. Edit them and the
+                  board follows.
+                </p>
+              )
             )}
           </div>
         </section>
