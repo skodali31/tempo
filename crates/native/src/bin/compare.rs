@@ -1,11 +1,16 @@
 //! Speed comparison: the same chess perft run by all three of Tempo's modes and the
 //! hand-written engine, on every standard test position.
 //!
-//!   compare [--quick]
+//!   compare [--quick] [--gate]
 //!
 //! Each position is searched to the deepest depth under a node limit (5 million, or
 //! 500 thousand with `--quick`). Every mode must reach the published counts; the run
 //! stops with an error if one doesn't.
+//!
+//! With `--gate`, as in CI, each mode is timed three times and keeps its best time, and
+//! the run fails if a mode has lost too much speed against the others (see [`GATES`]).
+//! Speeds are compared with each other rather than with fixed numbers, because they're
+//! measured on the same machine in the same run, whatever that machine is.
 
 use std::process::ExitCode;
 use std::time::Instant;
@@ -13,6 +18,15 @@ use std::time::Instant;
 use tempo::Vm;
 use tempo_baseline::reference::POSITIONS;
 use tempo_native::chess;
+
+/// The smallest speed ratios `--gate` accepts: (faster mode, slower mode, ratio). On an
+/// Apple M1 they're about 10, 1.8, and 1.0. The margins leave room for noise, but a
+/// generated-code slowdown of a quarter fails.
+const GATES: [(usize, usize, f64); 3] = [
+    (VM, INTERP, 6.0),
+    (GENERATED, VM, 1.3),
+    (GENERATED, BASELINE, 0.8),
+];
 
 // The modes, in the order they run.
 const INTERP: usize = 0;
@@ -24,6 +38,8 @@ const CHESS: &str = include_str!("../../../../examples/chess.tempo");
 
 fn main() -> ExitCode {
     let quick = std::env::args().any(|a| a == "--quick");
+    let gate = std::env::args().any(|a| a == "--gate");
+    let rounds = if gate { 3 } else { 1 };
     let limit = if quick { 500_000 } else { 5_000_000 };
     let program = tempo::load(CHESS).expect("examples/chess.tempo has errors");
     let vm = Vm::new(&program).expect("chess fits the VM");
@@ -78,15 +94,18 @@ fn main() -> ExitCode {
     println!("{:<34} {:>12} {:>14}", "mode", "seconds", "M positions/s");
     let mut speeds = Vec::new();
     for (name, run) in &modes {
-        let start = Instant::now();
-        for &(case, fen, depth, expected) in &cases {
-            let got = run(fen, depth);
-            if got != expected {
-                eprintln!("{name}: {case} at depth {depth} gave {got}, expected {expected}");
-                return ExitCode::FAILURE;
+        let mut secs = f64::INFINITY;
+        for _ in 0..rounds {
+            let start = Instant::now();
+            for &(case, fen, depth, expected) in &cases {
+                let got = run(fen, depth);
+                if got != expected {
+                    eprintln!("{name}: {case} at depth {depth} gave {got}, expected {expected}");
+                    return ExitCode::FAILURE;
+                }
             }
+            secs = secs.min(start.elapsed().as_secs_f64());
         }
-        let secs = start.elapsed().as_secs_f64();
         let speed = total as f64 / secs / 1e6;
         speeds.push(speed);
         println!("{name:<34} {secs:>12.3} {speed:>14.2}");
@@ -97,5 +116,24 @@ fn main() -> ExitCode {
         speeds[GENERATED] / speeds[VM],
         speeds[GENERATED] / speeds[BASELINE]
     );
-    ExitCode::SUCCESS
+    if !gate {
+        return ExitCode::SUCCESS;
+    }
+    let mut ok = true;
+    for (fast, slow, least) in GATES {
+        let ratio = speeds[fast] / speeds[slow];
+        if ratio < least {
+            ok = false;
+            eprintln!(
+                "too slow: {} is {ratio:.2}x {}, below the {least}x it must reach",
+                modes[fast].0, modes[slow].0
+            );
+        }
+    }
+    if ok {
+        println!("Speed gate passed.");
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
