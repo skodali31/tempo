@@ -56,3 +56,27 @@ fn errors_say_where_and_what() {
     assert_eq!(check(&source), errors);
     assert_eq!(check(&example("atomic.tempo")), "[]");
 }
+
+#[test]
+fn outlines_list_every_line() {
+    let outline = tempo_web::outline::outline(&example("chess.tempo")).unwrap();
+    assert!(
+        outline.starts_with(r#"[{"kind":"comment","text":"Standard chess, written in Tempo."}"#),
+        "{outline}"
+    );
+    for part in [
+        r#"{"kind":"step","dirs":["forward"],"distance":2,"mode":"quiet","fromRank":2}"#,
+        r#"{"kind":"promote","rank":8,"to":["queen","rook","bishop","knight"]}"#,
+        r#"{"kind":"slide","dirs":["all"],"limit":null,"mode":"","fromRank":null}"#,
+        r#"{"kind":"leap","dx":1,"dy":2,"mode":"","fromRank":null}"#,
+        r#"{"kind":"castle","name":"kingside","kingFrom":"e1","kingTo":"g1","rookFrom":"h1","rookTo":"f1"}"#,
+        r#"{"kind":"rule","rule":"en-passant"},{"kind":"win","by":"checkmate"},{"kind":"draw"}"#,
+    ] {
+        assert!(outline.contains(part), "{part}\n{outline}");
+    }
+    let atomic = tempo_web::outline::outline(&example("atomic.tempo")).unwrap();
+    assert!(atomic.contains(r#"{"kind":"explosions","radius":1,"spare":["pawn"]}"#));
+    // Meaning-level mistakes still make an outline; syntax errors don't.
+    assert!(tempo_web::outline::outline("piece a A { step all }\nwin by capturing ghost").is_ok());
+    assert!(tempo_web::outline::outline("piece a A { step }").is_err());
+}

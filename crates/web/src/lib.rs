@@ -11,6 +11,7 @@ use tempo::{Diagnostic, Program};
 use wasm_bindgen::prelude::*;
 
 mod json;
+pub mod outline;
 use json::Json;
 
 /// A game loaded from a rules file, with the moves played so far.
@@ -236,4 +237,11 @@ pub fn check(source: &str) -> String {
         Ok(_) => "[]".to_string(),
         Err(errors) => errors_json(source, &errors),
     }
+}
+
+/// The outline of a rules file for the block editor (see [`outline`]). Throws the errors
+/// JSON if the file can't be read.
+#[wasm_bindgen(js_name = outline)]
+pub fn outline_js(source: &str) -> Result<String, JsValue> {
+    outline::outline(source).map_err(|e| JsValue::from_str(&errors_json(source, &[e])))
 }
