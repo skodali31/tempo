@@ -102,12 +102,12 @@ So Tempo's generated code is as fast as an engine written by hand for chess alon
 working from a 35-line rules file. Run `cargo run --release --bin compare` to measure it
 yourself.
 
-Every commit is also checked for speed. CI runs the same comparison and fails if a mode
-gets too slow next to the others: the faster mode must stay at least 6 times faster than
-the simple mode, the generated code at least 1.3 times faster than the faster mode, and at
-least 0.8 times as fast as the hand-written engine. Comparing modes with each other works
-on any machine, unlike fixed speeds. Making the generated code about a quarter slower is
-enough to fail it.
+Every commit is also checked for speed. CI builds the commit before it too, runs the two
+in turns on the same machine, and fails if any of Tempo's modes got more than 10% slower.
+Making the generated code 16% slower fails it, while the noise between runs is a few
+percent. Comparing two commits on one machine matters: GitHub's machines differ enough
+that the speed ratios between modes swing by a third from run to run, so those ratios
+are only checked against loose safety floors.
 
 ### Correctness
 
@@ -160,7 +160,7 @@ cargo run --bin tempo -- gen examples/king_of_the_hill.tempo -o king_of_the_hill
 # Compare the speed of every mode and the hand-written engine
 cargo run --release --bin compare
 
-# The same, failing if a mode has lost speed against the others (as CI does)
+# The same, failing if a mode is far too slow next to the others (as CI does)
 cargo run --release --bin compare -- --gate
 
 # Fuzz: write 2,000 random games and check them (add --seed N to replay one)

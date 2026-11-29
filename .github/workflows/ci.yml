@@ -47,7 +47,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # Fails if a mode gets too slow next to the others; see crates/native/src/bin/compare.rs.
+      # Safety floors: no mode may be far too slow next to the others.
       - run: cargo run --release --bin compare -- --gate
+      # The real check: time this commit against the one before it on the same machine.
+      # For a pull request that's its base; for a push, what main was before it.
+      - name: Compare speed with the previous commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE=HEAD~1; fi
+          echo "Comparing with $(git log -1 --format='%h %s' "$BASE")"
+          git worktree add --detach ../base "$BASE"
+          if ! cargo build --release --bin compare --manifest-path ../base/Cargo.toml --target-dir target/base; then
+            echo "The previous commit has no speed comparison to run; skipping."
+            exit 0
+          fi
+          python3 scripts/speed-vs-parent.py target/base/release/compare target/release/compare

@@ -7,10 +7,11 @@
 //! 500 thousand with `--quick`). Every mode must reach the published counts; the run
 //! stops with an error if one doesn't.
 //!
-//! With `--gate`, as in CI, each mode is timed three times and keeps its best time, and
-//! the run fails if a mode has lost too much speed against the others (see [`GATES`]).
-//! Speeds are compared with each other rather than with fixed numbers, because they're
-//! measured on the same machine in the same run, whatever that machine is.
+//! With `--gate`, as in CI, the modes take turns for three rounds and each keeps its best
+//! time, and the run fails if a mode is far too slow next to the others (see [`GATES`]).
+//! These are safety floors only: on CI's machines the ratios between modes swing by a
+//! third from run to run. Catching smaller slowdowns is the job of
+//! `scripts/speed-vs-parent.py`, which times this commit against the one before it.
 
 use std::process::ExitCode;
 use std::time::Instant;
@@ -20,12 +21,12 @@ use tempo_baseline::reference::POSITIONS;
 use tempo_native::chess;
 
 /// The smallest speed ratios `--gate` accepts: (faster mode, slower mode, ratio). On an
-/// Apple M1 they're about 10, 1.8, and 1.0. The margins leave room for noise, but a
-/// generated-code slowdown of a quarter fails.
+/// Apple M1 they're about 10, 1.8, and 1.0; on CI's machines they've ranged over 11 to
+/// 14, 1.2 to 1.4, and 0.7 to 1.0.
 const GATES: [(usize, usize, f64); 3] = [
     (VM, INTERP, 6.0),
-    (GENERATED, VM, 1.3),
-    (GENERATED, BASELINE, 0.8),
+    (GENERATED, VM, 1.0),
+    (GENERATED, BASELINE, 0.5),
 ];
 
 // The modes, in the order they run.
@@ -92,10 +93,10 @@ fn main() -> ExitCode {
         total as f64 / 1e6
     );
     println!("{:<34} {:>12} {:>14}", "mode", "seconds", "M positions/s");
-    let mut speeds = Vec::new();
-    for (name, run) in &modes {
-        let mut secs = f64::INFINITY;
-        for _ in 0..rounds {
+    // Taking turns spreads any slow patch of the machine over every mode.
+    let mut secs = vec![f64::INFINITY; modes.len()];
+    for _ in 0..rounds {
+        for (i, (name, run)) in modes.iter().enumerate() {
             let start = Instant::now();
             for &(case, fen, depth, expected) in &cases {
                 let got = run(fen, depth);
@@ -104,11 +105,12 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             }
-            secs = secs.min(start.elapsed().as_secs_f64());
+            secs[i] = secs[i].min(start.elapsed().as_secs_f64());
         }
-        let speed = total as f64 / secs / 1e6;
-        speeds.push(speed);
-        println!("{name:<34} {secs:>12.3} {speed:>14.2}");
+    }
+    let speeds: Vec<f64> = secs.iter().map(|s| total as f64 / s / 1e6).collect();
+    for (i, (name, _)) in modes.iter().enumerate() {
+        println!("{name:<34} {:>12.3} {:>14.2}", secs[i], speeds[i]);
     }
     println!(
         "\nVM vs interpreter: {:.1}x   generated vs VM: {:.1}x   generated vs hand-written: {:.2}x",
