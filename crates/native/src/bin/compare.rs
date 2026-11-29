@@ -14,6 +14,12 @@ use tempo::Vm;
 use tempo_baseline::reference::POSITIONS;
 use tempo_native::chess;
 
+// The modes, in the order they run.
+const INTERP: usize = 0;
+const VM: usize = 1;
+const GENERATED: usize = 2;
+const BASELINE: usize = 3;
+
 const CHESS: &str = include_str!("../../../../examples/chess.tempo");
 
 fn main() -> ExitCode {
@@ -85,14 +91,11 @@ fn main() -> ExitCode {
         speeds.push(speed);
         println!("{name:<34} {secs:>12.3} {speed:>14.2}");
     }
-    let [interp, vm_speed, generated, baseline] = speeds[..] else {
-        unreachable!()
-    };
     println!(
         "\nVM vs interpreter: {:.1}x   generated vs VM: {:.1}x   generated vs hand-written: {:.2}x",
-        vm_speed / interp,
-        generated / vm_speed,
-        generated / baseline
+        speeds[VM] / speeds[INTERP],
+        speeds[GENERATED] / speeds[VM],
+        speeds[GENERATED] / speeds[BASELINE]
     );
     ExitCode::SUCCESS
 }
