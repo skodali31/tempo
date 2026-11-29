@@ -8,7 +8,7 @@
     "dev": "npm run wasm && vite",
     "build": "npm run wasm && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "npm run wasm && node --test tests/"
+    "test": "npm run wasm && node --test \"tests/*.test.ts\""
   },
   "dependencies": {
     "blockly": "^13.5.0",
