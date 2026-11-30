@@ -1,0 +1,24 @@
+# Chess on a 6 by 6 board, without bishops or castling.
+
+game "Mini Chess"
+board 6 by 6
+
+piece pawn P {
+  step forward quiet
+  step forward-diagonal capture
+  promote on rank 6 to queen rook knight
+}
+
+piece knight N { leap (1, 2) }
+piece rook   R { slide orthogonal }
+piece queen  Q { slide all }
+
+piece king K {
+  step all
+  royal
+}
+
+setup "rnqknr/pppppp/6/6/PPPPPP/RNQKNR"
+
+win by checkmate
+draw by stalemate
