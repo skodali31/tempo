@@ -1,14 +1,9 @@
-<p align="center"><img src="web/public/logo.svg" width="96" alt="Tempo logo: a metronome with a chessboard base"></p>
+# Tempo
 
-<h1 align="center">Tempo</h1>
+**Invent a chess variant, then play it.** Describe the rules in a short text file, or
+build them by clicking, and Tempo turns them into a program that knows every legal move.
 
-<p align="center"><b>Invent a chess variant, then play it.</b><br>
-Describe the rules in a short text file, or build them by clicking, and Tempo turns them
-into a program that knows every legal move.</p>
-
-<p align="center"><a href="https://skodali31.github.io/tempo/"><b>▶ Try it in your browser</b></a></p>
-
----
+**[Try it in your browser](https://skodali31.github.io/tempo/)**
 
 Want knights that can also move like a king? Pieces that explode when they capture? A game
 you win by walking your king to the center? Normally each idea means writing a chess
