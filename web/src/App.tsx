@@ -1,12 +1,13 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Board } from "./Board";
+import Builder from "./Builder";
 import { Editor, type EditorHandle } from "./Editor";
 import { EXAMPLES } from "./examples";
+import { Logo } from "./Logo";
 import type { Item } from "./outline";
 import { compile, outlineOf, stateOf, type Game, type Problem, type State } from "./tempo";
 
-// Blockly is large, so the block editor loads only when it's first opened.
-const BlocksView = lazy(() => import("./BlocksView"));
+const REPO = "https://github.com/skodali31/tempo";
 
 const SAVED = "tempo-playground-source";
 
@@ -36,15 +37,17 @@ export function App() {
   const [perft, setPerft] = useState<string | null>(null);
   const game = useRef<Game | null>(null);
   const editor = useRef<EditorHandle>(null);
-  // The block editor, when it's open: the outline it started from, and a number that
-  // changes whenever it must start over from new text.
-  const [blocks, setBlocks] = useState<{ start: Item[]; key: number } | null>(null);
+  // The builder, when it's open: the outline it started from, and a number that changes
+  // whenever it must start over from new text.
+  const [builder, setBuilder] = useState<{ start: Item[]; key: number } | null>(null);
   const [cantSwitch, setCantSwitch] = useState(false);
+  // Every move flips the logo's pendulum.
+  const [beat, setBeat] = useState(0);
 
-  const openBlocks = (text: string) => {
+  const openBuilder = (text: string) => {
     const result = outlineOf(text);
     setCantSwitch(!result.ok);
-    if (result.ok) setBlocks({ start: result.items, key: Date.now() });
+    if (result.ok) setBuilder({ start: result.items, key: Date.now() });
   };
 
   // Recompile shortly after each edit. The moves played so far are replayed on the new
@@ -72,6 +75,7 @@ export function App() {
   const update = () => {
     if (game.current) setState(stateOf(game.current));
     setPerft(null);
+    setBeat((b) => b + 1);
   };
 
   const countMoves = () => {
@@ -94,58 +98,67 @@ export function App() {
       ? state.outcome.text
       : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
 
+  const loadGame = (name: string) => {
+    const ex = EXAMPLES.find((x) => x.name === name);
+    if (!ex) return;
+    if (ex.source === source) {
+      game.current?.reset();
+      update();
+      return;
+    }
+    // A different game starts from its first move.
+    game.current?.free();
+    game.current = null;
+    setSource(ex.source);
+    if (builder) openBuilder(ex.source);
+  };
+
   return (
     <div className="app">
-      <header>
-        <h1>
-          Tempo <span>playground</span>
-        </h1>
-        <label>
-          Example{" "}
-          <select
-            value=""
-            onChange={(e) => {
-              const ex = EXAMPLES.find((x) => x.name === e.target.value);
-              if (!ex) return;
-              if (ex.source === source) {
-                game.current?.reset();
-                update();
-                return;
-              }
-              // A different game starts from its first move.
-              game.current?.free();
-              game.current = null;
-              setSource(ex.source);
-              if (blocks) openBlocks(ex.source);
-            }}
-          >
-            <option value="">Load a game…</option>
-            {EXAMPLES.map((ex) => (
-              <option key={ex.name}>{ex.name}</option>
-            ))}
-          </select>
-        </label>
+      <header className="top">
+        <a className="brand" href={REPO} aria-label="Tempo on GitHub">
+          <Logo beat={beat} />
+          <span className="wordmark">tempo</span>
+        </a>
+        <p className="tagline">
+          Invent a chess variant. Write the rules, or build them by clicking, and play the
+          result right here.
+        </p>
+        <nav>
+          <label className="start-from">
+            <span>Start from</span>
+            <select value="" onChange={(e) => loadGame(e.target.value)}>
+              <option value="">a game…</option>
+              {EXAMPLES.map((ex) => (
+                <option key={ex.name}>{ex.name}</option>
+              ))}
+            </select>
+          </label>
+          <a href={`${REPO}/blob/main/docs/language.md`}>Guide</a>
+          <a href={REPO}>GitHub</a>
+        </nav>
       </header>
 
-      <main className={blocks ? "with-blocks" : undefined}>
-        <section className="left">
+      <main className={builder ? "with-builder" : undefined}>
+        <section className="card left">
           <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={!blocks} onClick={() => setBlocks(null)}>
-              Text
+            <button role="tab" aria-selected={!builder} onClick={() => setBuilder(null)}>
+              Write the rules
             </button>
-            <button role="tab" aria-selected={!!blocks} onClick={() => blocks || openBlocks(source)}>
-              Blocks
+            <button role="tab" aria-selected={!!builder} onClick={() => builder || openBuilder(source)}>
+              Build it visually
             </button>
-            {cantSwitch && !blocks && (
-              <span className="tab-note">Fix the syntax error below to switch to blocks.</span>
+            {cantSwitch && !builder && (
+              <span className="tab-note">Fix the mistake marked below to open the builder.</span>
             )}
           </div>
-          {blocks ? (
+          {builder ? (
             <>
-              <Suspense fallback={<div className="blocks loading">Loading blocks…</div>}>
-                <BlocksView key={blocks.key} start={blocks.start} problems={problems} onChange={setSource} />
-              </Suspense>
-              <Editor ref={editor} value={source} problems={problems} onChange={setSource} readOnly short />
+              <Builder key={builder.key} start={builder.start} onChange={setSource} />
+              <details className="rules-file">
+                <summary>See the rules file the builder writes</summary>
+                <Editor ref={editor} value={source} problems={problems} onChange={setSource} readOnly short />
+              </details>
             </>
           ) : (
             <Editor ref={editor} value={source} problems={problems} onChange={setSource} />
@@ -154,26 +167,29 @@ export function App() {
             {stale ? (
               problems.map((p, i) => (
                 <button key={i} className="problem" onClick={() => editor.current?.goTo(p.line, p.col)}>
-                  <pre>{p.rendered}</pre>
+                  {builder ? <span>{p.message}{p.help ? `. ${p.help[0].toUpperCase()}${p.help.slice(1)}.` : ""}</span> : <pre>{p.rendered}</pre>}
                 </button>
               ))
             ) : (
               ms !== null && (
                 <p className="ok">
-                  Rules compiled in {ms < 1 ? "under 1" : ms.toFixed(0)} ms. Edit them and the
-                  board follows.
+                  <span className="dot" /> Rules compiled in {ms < 1 ? "under 1" : ms.toFixed(0)} ms.{" "}
+                  {builder ? "Change anything and the board follows." : "Edit them and the board follows."}
                 </p>
               )
             )}
           </div>
         </section>
 
-        <section className="right">
+        <section className="card right">
           {state && (
             <>
               <div className="title">
                 <h2>{state.name}</h2>
-                <p className={`status${state.outcome ? " over" : ""}`}>{status}</p>
+                <p className={`status${state.outcome ? " over" : ""}`}>
+                  {!state.outcome && <span className={`turn ${state.turn}`} />}
+                  {status}
+                </p>
               </div>
               <Board
                 key={state.history.length + state.name}
@@ -185,7 +201,7 @@ export function App() {
                   update();
                 }}
               />
-              {stale && <p className="note">Fix the errors to update the board.</p>}
+              {stale && <p className="note">Fix the mistakes to update the board.</p>}
               <div className="controls">
                 <button
                   disabled={stale || state.history.length === 0}
@@ -206,7 +222,7 @@ export function App() {
                   Start over
                 </button>
                 <button onClick={() => setFlipped(!flipped)}>Flip board</button>
-                <button disabled={stale} onClick={countMoves} title="Count move sequences (perft)">
+                <button disabled={stale} onClick={countMoves} title="Count every sequence of moves a few turns deep (perft)">
                   Count moves
                 </button>
               </div>
@@ -215,15 +231,22 @@ export function App() {
                   {perft}
                 </pre>
               )}
-              <ol className="history" aria-label="Moves played">
-                {state.history.map((m, i) => (
-                  <li key={i}>{m}</li>
-                ))}
-              </ol>
+              {state.history.length > 0 && (
+                <ol className="history" aria-label="Moves played">
+                  {state.history.map((m, i) => (
+                    <li key={i}>{m}</li>
+                  ))}
+                </ol>
+              )}
             </>
           )}
         </section>
       </main>
+
+      <footer>
+        Tempo compiles your rules to a move generator, in your browser, with WebAssembly.{" "}
+        <a href={REPO}>Source and speed numbers on GitHub</a>.
+      </footer>
     </div>
   );
 }

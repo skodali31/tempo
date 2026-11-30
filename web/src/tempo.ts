@@ -70,7 +70,7 @@ export function problems(source: string): Problem[] {
   return JSON.parse(check(source));
 }
 
-/** A rules file as an outline for the block editor, or the syntax error in the way. */
+/** A rules file as an outline for the builder, or the syntax error in the way. */
 export function outlineOf(source: string): { ok: true; items: Item[] } | { ok: false; problems: Problem[] } {
   try {
     return { ok: true, items: JSON.parse(outline(source)) };

@@ -1,19 +1,7 @@
 // The board: drag a piece to where it goes, or click it and then click the square.
 import { useRef, useState, type PointerEvent } from "react";
+import { glyph, lettered } from "./glyphs";
 import { squareName, type Move, type State } from "./tempo";
-
-// Chess symbols get chess glyphs (with U+FE0E so they never turn into emoji); any other
-// piece shows its letter.
-const GLYPHS: Record<string, string> = {
-  K: "♚",
-  Q: "♛",
-  R: "♜",
-  B: "♝",
-  N: "♞",
-  P: "♟",
-};
-
-const glyph = (symbol: string) => (GLYPHS[symbol] ? GLYPHS[symbol] + "\uFE0E" : symbol);
 
 interface Props {
   state: State;
@@ -166,7 +154,7 @@ export function Board({ state, flipped, stale, onMove }: Props) {
                 }
               >
                 {piece && (
-                  <span className={`piece ${cell.side}`}>
+                  <span className={`piece ${cell.side}${lettered(piece.symbol) ? " letter" : ""}`}>
                     {glyph(piece.symbol)}
                   </span>
                 )}

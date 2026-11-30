@@ -1,9 +1,9 @@
-//! A rules file as a plain outline for the block editor: one entry per line of the file,
-//! as JSON. `web/src/outline.ts` turns the outline back into text, so blocks and text
+//! A rules file as a plain outline for the visual builder: one entry per line of the file,
+//! as JSON. `web/src/outline.ts` turns the outline back into text, so the builder and text
 //! can be edited in turn without losing anything but end-of-line comments.
 //!
 //! Only the syntax is read, not the meaning, so a file that parses but has mistakes,
-//! like a piece name used before it's defined, still becomes blocks the user can fix.
+//! like a piece name used before it's defined, still opens in the builder for the user to fix.
 
 use tempo::ast::*;
 use tempo::diagnostic::Diagnostic;

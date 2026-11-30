@@ -12,9 +12,9 @@ interface Props {
   value: string;
   problems: Problem[];
   onChange(value: string): void;
-  /** For showing the text the blocks write. */
+  /** For showing the text the builder writes. */
   readOnly?: boolean;
-  /** A shorter editor, under the blocks. */
+  /** A shorter editor, under the builder. */
   short?: boolean;
 }
 
@@ -103,7 +103,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"
-          aria-label={readOnly ? "Rules file written by the blocks" : "Rules file"}
+          aria-label={readOnly ? "Rules file written by the builder" : "Rules file"}
           readOnly={readOnly}
           onChange={(e) => onChange(e.target.value)}
           onScroll={syncScroll}

@@ -12,7 +12,7 @@ const examples = new URL("../../examples/", import.meta.url);
 const items = (source: string): Item[] => JSON.parse(outline(source));
 
 for (const name of readdirSync(examples)) {
-  test(`${name} survives the trip through blocks`, () => {
+  test(`${name} survives the trip through the outline`, () => {
     const source = readFileSync(new URL(name, examples), "utf8");
     const text = writeRules(items(source)).text;
     // Same lines, comments included, so the same game.
@@ -23,7 +23,7 @@ for (const name of readdirSync(examples)) {
   });
 }
 
-test("each line knows which block wrote it", () => {
+test("each line knows which part of the outline wrote it", () => {
   const { text, owners } = writeRules([
     { kind: "game", name: "Tiny", id: "g" },
     { kind: "board", width: 3, height: 3, id: "b" },

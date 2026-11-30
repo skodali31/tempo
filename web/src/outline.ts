@@ -1,5 +1,5 @@
 // A rules file as an outline: one entry per line, the shape `outline()` in
-// crates/web/src/outline.rs produces. The block editor turns blocks into an outline and
+// crates/web/src/outline.rs produces. The visual builder edits an outline and
 // `writeRules` turns that into text, which is what the board is built from.
 
 export type Mode = "" | "quiet" | "capture";
@@ -110,7 +110,7 @@ function line(item: Exclude<Item, { kind: "piece" }>): string {
 
 /**
  * Writes an outline as a rules file. `owners[i]` is the id of the item or statement that
- * wrote line `i + 1`, so a problem on a line can be shown on its block.
+ * wrote line `i + 1`, so a problem on a line can be traced to its part.
  */
 export function writeRules(items: Item[]): { text: string; owners: (string | undefined)[] } {
   const lines: string[] = [];

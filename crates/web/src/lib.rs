@@ -239,7 +239,7 @@ pub fn check(source: &str) -> String {
     }
 }
 
-/// The outline of a rules file for the block editor (see [`outline`]). Throws the errors
+/// The outline of a rules file for the visual builder (see [`outline`]). Throws the errors
 /// JSON if the file can't be read.
 #[wasm_bindgen(js_name = outline)]
 pub fn outline_js(source: &str) -> Result<String, JsValue> {
