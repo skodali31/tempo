@@ -25,7 +25,7 @@ export type Item = { id?: string } & (
   | { kind: "win"; by: "checkmate" | "no-moves" }
   | { kind: "winCapturing"; piece: string }
   | { kind: "winReaching"; squares: string[]; piece: string }
-  | { kind: "draw" }
+  | { kind: "draw"; by: "stalemate" | "repetition" | "fifty-moves" }
 );
 
 export const DIRECTIONS = [
@@ -104,7 +104,7 @@ function line(item: Exclude<Item, { kind: "piece" }>): string {
     case "winReaching":
       return `win by reaching ${item.squares.join(" ")} with ${item.piece}`;
     case "draw":
-      return "draw by stalemate";
+      return `draw by ${item.by}`;
   }
 }
 

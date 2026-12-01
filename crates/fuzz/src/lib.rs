@@ -331,6 +331,8 @@ const NOISE: &[&str] = &[
     "capturing",
     "reaching",
     "stalemate",
+    "repetition",
+    "fifty-moves",
     "all",
     "forward",
     "(",

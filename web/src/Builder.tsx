@@ -629,7 +629,7 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
   const noMoves = find("win", (x) => x.by === "no-moves");
   const capturing = find("winCapturing");
   const reaching = find("winReaching");
-  const draw = find("draw");
+  const draw = find("draw", (x) => x.by === "stalemate");
   const royal = pieces.find((p) => p.body.some((s) => s.kind === "royal")) ?? pieces[0];
   const centre = () => {
     const files = width % 2 ? [Math.floor(width / 2)] : [width / 2 - 1, width / 2];
@@ -736,7 +736,7 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
         <Switch on={!!noMoves} onChange={() => toggleItem(noMoves, () => ({ kind: "win", by: "no-moves" }))}>
           Win by running out of moves (or losing every piece)
         </Switch>
-        <Switch on={!!draw} onChange={() => toggleItem(draw, () => ({ kind: "draw" }))}>
+        <Switch on={!!draw} onChange={() => toggleItem(draw, () => ({ kind: "draw", by: "stalemate" }))}>
           No moves while not in check is a draw (stalemate)
         </Switch>
       </div>

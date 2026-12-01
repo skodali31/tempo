@@ -69,5 +69,7 @@ And these as their own lines inside the piece:
 | `win by capturing king` | Capture that piece |
 | `win by reaching d4 e4 d5 e5 with king` | Get that piece to one of those squares |
 | `draw by stalemate` | No legal moves while not in check is a draw |
+| `draw by repetition` | The same position with the same player to move a third time is a draw |
+| `draw by fifty-moves` | Fifty moves each with no capture and no move by a piece that promotes is a draw |
 
 A file can have several `win` lines; any one of them wins.

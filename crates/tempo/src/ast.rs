@@ -192,4 +192,8 @@ pub enum WinDef {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DrawDef {
     Stalemate,
+    /// The same position, with the same player to move, a third time.
+    Repetition,
+    /// Fifty moves by each player with no capture and no move by a piece that promotes.
+    FiftyMoves,
 }

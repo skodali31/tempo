@@ -70,7 +70,7 @@ fn outlines_list_every_line() {
         r#"{"kind":"slide","dirs":["all"],"limit":null,"mode":"","fromRank":null}"#,
         r#"{"kind":"leap","dx":1,"dy":2,"mode":"","fromRank":null}"#,
         r#"{"kind":"castle","name":"kingside","kingFrom":"e1","kingTo":"g1","rookFrom":"h1","rookTo":"f1"}"#,
-        r#"{"kind":"rule","rule":"en-passant"},{"kind":"win","by":"checkmate"},{"kind":"draw"}"#,
+        r#"{"kind":"rule","rule":"en-passant"},{"kind":"win","by":"checkmate"},{"kind":"draw","by":"stalemate"}"#,
     ] {
         assert!(outline.contains(part), "{part}\n{outline}");
     }

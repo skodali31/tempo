@@ -93,7 +93,14 @@ pub fn outline(source: &str) -> Result<String, Diagnostic> {
                 ("squares", Json::list(squares.iter().map(square))),
                 ("piece", piece.node.as_str().into()),
             ]),
-            ItemKind::Draw(DrawDef::Stalemate) => Json::object([("kind", "draw".into())]),
+            ItemKind::Draw(d) => {
+                let by = match d {
+                    DrawDef::Stalemate => "stalemate",
+                    DrawDef::Repetition => "repetition",
+                    DrawDef::FiftyMoves => "fifty-moves",
+                };
+                Json::object([("kind", "draw".into()), ("by", by.into())])
+            }
         });
     }
     take(&mut comments, u32::MAX, &mut items);

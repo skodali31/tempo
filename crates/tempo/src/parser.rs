@@ -12,7 +12,7 @@
 //!                    | "explosions" ["radius" NUMBER] ["spare" WORD+] )
 //!           | "win" "by" ( "checkmate" | "no-moves" | "capturing" WORD
 //!                        | "reaching" SQUARE+ "with" WORD )
-//!           | "draw" "by" "stalemate"
+//!           | "draw" "by" ( "stalemate" | "repetition" | "fifty-moves" )
 //! piece_stmt = "step" direction+ [NUMBER] modifier*
 //!           | "slide" direction+ ["up" "to" NUMBER] modifier*
 //!           | "leap" "(" NUMBER "," NUMBER ")" modifier*
@@ -36,6 +36,7 @@ const PIECE_KEYWORDS: &[&str] = &["step", "slide", "leap", "royal", "promote"];
 const MODIFIERS: &[&str] = &["quiet", "capture", "from"];
 const RULES: &[&str] = &["en-passant", "forced-captures", "explosions"];
 const WIN_CONDITIONS: &[&str] = &["checkmate", "no-moves", "capturing", "reaching"];
+const DRAW_CONDITIONS: &[&str] = &["stalemate", "repetition", "fifty-moves"];
 
 pub fn parse(source: &str) -> Result<File> {
     let mut p = Parser {
@@ -217,9 +218,7 @@ impl Parser {
             }
             "draw" => {
                 self.bump();
-                self.expect_keyword("by", "draw by stalemate")?;
-                self.expect_keyword("stalemate", "draw by stalemate")?;
-                ItemKind::Draw(DrawDef::Stalemate)
+                ItemKind::Draw(self.draw()?)
             }
             other => {
                 return Err(Diagnostic::new(
@@ -452,6 +451,26 @@ impl Parser {
             }
         })
     }
+
+    fn draw(&mut self) -> Result<DrawDef> {
+        self.expect_keyword("by", "draw by repetition")?;
+        let cond = self.expect_word("a kind of draw, like 'repetition'")?;
+        Ok(match cond.node.as_str() {
+            "stalemate" => DrawDef::Stalemate,
+            "repetition" => DrawDef::Repetition,
+            "fifty-moves" => DrawDef::FiftyMoves,
+            other => {
+                let err = Diagnostic::new(format!("'{other}' isn't a kind of draw"), cond.span);
+                return Err(
+                    if crate::diagnostic::did_you_mean(other, DRAW_CONDITIONS).is_some() {
+                        err.suggest(other, DRAW_CONDITIONS)
+                    } else {
+                        err.with_help(format!("kinds of draw are: {}", DRAW_CONDITIONS.join(", ")))
+                    },
+                );
+            }
+        })
+    }
 }
 
 #[cfg(test)]
@@ -489,5 +508,18 @@ mod tests {
         assert_eq!(dirs[0].node, Direction::Forward);
         assert_eq!(distance.as_ref().map(|d| d.node), Some(2));
         assert_eq!(p.body[0].span.line, 2);
+    }
+
+    #[test]
+    fn parses_draws() {
+        let file = parse("draw by stalemate draw by repetition draw by fifty-moves").unwrap();
+        let draws: Vec<_> = file.items.iter().map(|i| i.kind.clone()).collect();
+        assert_eq!(
+            draws,
+            [DrawDef::Stalemate, DrawDef::Repetition, DrawDef::FiftyMoves].map(ItemKind::Draw)
+        );
+        let source = "draw by repetitoin";
+        let err = parse(source).unwrap_err();
+        assert!(err.render(source, "x").contains("repetition"), "{err:?}");
     }
 }
