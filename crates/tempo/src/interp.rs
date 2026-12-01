@@ -41,7 +41,19 @@ pub struct Move {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Win(Side, WinReason),
-    Draw,
+    Draw(DrawReason),
+}
+
+/// Why a game was drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawReason {
+    /// The player to move has no legal moves and isn't in check.
+    NoMoves,
+    /// The same position came up a third time (`draw by repetition`).
+    Repetition,
+    /// Fifty moves each without a capture or a promoting piece moving
+    /// (`draw by fifty-moves`).
+    FiftyMoves,
 }
 
 /// Which `win` line decided the game. Pieces are indexes into [`Program::pieces`].
@@ -414,7 +426,7 @@ impl Program {
         } else if checked && self.wins.contains(&WinRule::Checkmate) {
             Outcome::Win(pos.side.flip(), WinReason::Checkmate)
         } else {
-            Outcome::Draw
+            Outcome::Draw(DrawReason::NoMoves)
         })
     }
 

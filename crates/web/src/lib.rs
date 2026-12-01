@@ -3,10 +3,12 @@
 //! [`Session`] holds a game being played and describes it as JSON for the page. It is
 //! plain Rust so it can be tested without a browser; [`Game`] is the thin wrapper that
 //! `wasm-bindgen` exports to JavaScript. The game runs on the interpreter, the simplest
-//! of Tempo's three modes, since a person clicking moves never needs more speed.
+//! of Tempo's three modes, since a person clicking moves never needs more speed, and
+//! keeps its history in a [`game::Game`] so draws by repetition and fifty moves count.
 
 use tempo::check::Side;
-use tempo::interp::{Move, Outcome, Position, WinReason};
+use tempo::game;
+use tempo::interp::{DrawReason, Move, Outcome, Position, WinReason};
 use tempo::{Diagnostic, Program};
 use wasm_bindgen::prelude::*;
 
@@ -17,65 +19,44 @@ use json::Json;
 /// A game loaded from a rules file, with the moves played so far.
 pub struct Session {
     program: Program,
-    /// The start position, then the position after each move in `played`.
-    positions: Vec<Position>,
-    played: Vec<Move>,
-    /// Legal moves in the current position.
-    moves: Vec<Move>,
+    game: game::Game,
 }
 
 impl Session {
     /// Compiles a rules file. On failure, returns the problems as a JSON list.
     pub fn new(source: &str) -> Result<Session, String> {
         let program = tempo::load(source).map_err(|errors| errors_json(source, &errors))?;
-        let start = program.start_position();
-        let moves = program.legal_moves(&start);
-        Ok(Session {
-            program,
-            positions: vec![start],
-            played: Vec::new(),
-            moves,
-        })
+        let game = game::Game::new(&program, program.start_position());
+        Ok(Session { program, game })
     }
 
     fn position(&self) -> &Position {
-        self.positions
-            .last()
-            .expect("there is always a start position")
+        self.game.position()
     }
 
     /// Plays a legal move by its name, like `e2e4` or `e7e8q`.
     pub fn play(&mut self, name: &str) -> bool {
         let Some(m) = self
-            .moves
+            .game
+            .moves()
             .iter()
             .find(|m| self.program.move_name(m) == name)
             .copied()
         else {
             return false;
         };
-        let next = self.program.make(self.position(), &m);
-        self.moves = self.program.legal_moves(&next);
-        self.positions.push(next);
-        self.played.push(m);
+        self.game.play(&self.program, m);
         true
     }
 
     /// Takes back the last move.
     pub fn undo(&mut self) -> bool {
-        if self.played.pop().is_none() {
-            return false;
-        }
-        self.positions.pop();
-        self.moves = self.program.legal_moves(self.position());
-        true
+        self.game.undo(&self.program)
     }
 
     /// Goes back to the start position.
     pub fn reset(&mut self) {
-        self.positions.truncate(1);
-        self.played.clear();
-        self.moves = self.program.legal_moves(self.position());
+        self.game.reset(&self.program)
     }
 
     /// Counts move sequences of `depth` moves from the current position.
@@ -103,14 +84,14 @@ impl Session {
                 ("royal", piece.royal.into()),
             ])
         }));
-        let moves = Json::list(self.moves.iter().map(|m| move_json(p, m)));
-        let history = Json::list(self.played.iter().map(|m| p.move_name(m).into()));
-        let outcome = match p.outcome(pos, &self.moves) {
+        let moves = Json::list(self.game.moves().iter().map(|m| move_json(p, m)));
+        let history = Json::list(self.game.played().iter().map(|m| p.move_name(m).into()));
+        let outcome = match self.game.outcome() {
             None => Json::Null,
             Some(o) => {
                 let winner = match o {
                     Outcome::Win(s, _) => side(s).into(),
-                    Outcome::Draw => Json::Null,
+                    Outcome::Draw(_) => Json::Null,
                 };
                 Json::object([("winner", winner), ("text", outcome_text(p, o).into())])
             }
@@ -127,7 +108,10 @@ impl Session {
             ("history", history),
             (
                 "last",
-                self.played.last().map_or(Json::Null, |m| move_json(p, m)),
+                self.game
+                    .played()
+                    .last()
+                    .map_or(Json::Null, |m| move_json(p, m)),
             ),
             ("check", check.into()),
             ("outcome", outcome),
@@ -152,7 +136,11 @@ fn outcome_text(p: &Program, outcome: Outcome) -> String {
         Side::Black => "Black",
     };
     match outcome {
-        Outcome::Draw => "Draw: no legal moves".to_string(),
+        Outcome::Draw(DrawReason::NoMoves) => "Draw: no legal moves".to_string(),
+        Outcome::Draw(DrawReason::Repetition) => "Draw: the same position three times".to_string(),
+        Outcome::Draw(DrawReason::FiftyMoves) => {
+            "Draw: fifty moves each with no capture or promoting piece moved".to_string()
+        }
         Outcome::Win(s, reason) => {
             let how = match reason {
                 WinReason::Checkmate => "checkmate".to_string(),

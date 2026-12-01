@@ -119,7 +119,7 @@ fn king_of_the_hill_ends_when_a_king_reaches_the_center() {
 #[test]
 fn outcomes_name_the_winner_and_the_reason() {
     use tempo::check::Side::{Black, White};
-    use tempo::interp::{Outcome, WinReason};
+    use tempo::interp::{DrawReason, Outcome, WinReason};
     let outcome = |file: &str, fen: &str| {
         let program = load(file);
         let pos = program.position_from_fen(fen).unwrap();
@@ -133,7 +133,7 @@ fn outcomes_name_the_winner_and_the_reason() {
     );
     assert_eq!(
         outcome("chess.tempo", "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"),
-        Some(Outcome::Draw)
+        Some(Outcome::Draw(DrawReason::NoMoves))
     );
     assert_eq!(outcome("chess.tempo", START), None);
     let hill = "rnbqkbnr/pppppppp/8/8/4K3/8/PPPPPPPP/RNBQ1BNR b kq - 0 1";
