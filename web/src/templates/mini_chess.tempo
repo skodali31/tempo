@@ -22,3 +22,5 @@ setup "rnqknr/pppppp/6/6/PPPPPP/RNQKNR"
 
 win by checkmate
 draw by stalemate
+draw by repetition
+draw by fifty-moves

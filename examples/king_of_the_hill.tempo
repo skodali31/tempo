@@ -34,3 +34,5 @@ rule en-passant
 win by checkmate
 win by reaching d4 e4 d5 e5 with king
 draw by stalemate
+draw by repetition
+draw by fifty-moves

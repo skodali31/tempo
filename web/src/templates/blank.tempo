@@ -12,3 +12,5 @@ setup "4k3/8/8/8/8/8/8/4K3"
 
 win by checkmate
 draw by stalemate
+draw by repetition
+draw by fifty-moves

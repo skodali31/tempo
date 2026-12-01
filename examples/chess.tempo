@@ -33,3 +33,5 @@ rule en-passant
 
 win by checkmate
 draw by stalemate
+draw by repetition
+draw by fifty-moves

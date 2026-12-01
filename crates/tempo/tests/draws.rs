@@ -7,10 +7,16 @@ use tempo::Program;
 use tempo::game::Game;
 use tempo::interp::{DrawReason, Outcome};
 
-/// Chess with extra lines added to the end of the rules file.
+/// Chess with only the given draw lines: the example's own are taken out first.
 fn chess(extra: &str) -> Program {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/chess.tempo");
-    let source = fs::read_to_string(path).unwrap() + extra;
+    let text = fs::read_to_string(path).unwrap();
+    let rules: String = text
+        .lines()
+        .filter(|line| !line.starts_with("draw by"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let source = rules + extra;
     tempo::load(&source).unwrap()
 }
 

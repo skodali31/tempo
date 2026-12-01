@@ -24,3 +24,5 @@ rule forced-captures
 
 # The player with no legal moves left wins.
 win by no-moves
+draw by repetition
+draw by fifty-moves

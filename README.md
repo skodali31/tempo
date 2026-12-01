@@ -100,7 +100,6 @@ cd web && npm install && npm run dev
 ## Limits
 
 - Generated Rust code works on boards up to 8×8; the other modes go up to 16×16.
-- No draws by repetition or the fifty-move rule.
 - Tempo knows the legal moves, but it doesn't play well on its own yet.
 
 Fairy-Stockfish is only run as a separate program to compare results; none of its code is

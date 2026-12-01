@@ -630,6 +630,8 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
   const capturing = find("winCapturing");
   const reaching = find("winReaching");
   const draw = find("draw", (x) => x.by === "stalemate");
+  const repetition = find("draw", (x) => x.by === "repetition");
+  const fifty = find("draw", (x) => x.by === "fifty-moves");
   const royal = pieces.find((p) => p.body.some((s) => s.kind === "royal")) ?? pieces[0];
   const centre = () => {
     const files = width % 2 ? [Math.floor(width / 2)] : [width / 2 - 1, width / 2];
@@ -709,7 +711,7 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
       </div>
 
       <div className="rule-group">
-        <h4>How to win</h4>
+        <h4>How the game ends</h4>
         <Switch on={!!checkmate} onChange={() => toggleItem(checkmate, () => ({ kind: "win", by: "checkmate" }))}>
           Checkmate the royal piece
         </Switch>
@@ -738,6 +740,12 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
         </Switch>
         <Switch on={!!draw} onChange={() => toggleItem(draw, () => ({ kind: "draw", by: "stalemate" }))}>
           No moves while not in check is a draw (stalemate)
+        </Switch>
+        <Switch on={!!repetition} onChange={() => toggleItem(repetition, () => ({ kind: "draw", by: "repetition" }))}>
+          The same position three times is a draw
+        </Switch>
+        <Switch on={!!fifty} onChange={() => toggleItem(fifty, () => ({ kind: "draw", by: "fifty-moves" }))}>
+          Fifty moves each without a capture or a pawn-like (promoting) piece moving is a draw
         </Switch>
       </div>
     </div>
