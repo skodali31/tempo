@@ -8,10 +8,12 @@ interface Props {
   flipped: boolean;
   /** Greyed out while the rules file has errors. */
   stale: boolean;
+  /** True while the computer is choosing its move: the board looks the same but can't be moved. */
+  waiting?: boolean;
   onMove(name: string): void;
 }
 
-export function Board({ state, flipped, stale, onMove }: Props) {
+export function Board({ state, flipped, stale, waiting = false, onMove }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<Move[] | null>(null);
   // A piece being dragged: its square, where the pointer is, the square under the
@@ -29,7 +31,7 @@ export function Board({ state, flipped, stale, onMove }: Props) {
   // Set when a pointer action has already handled the click that follows it.
   const skipClick = useRef(false);
   const { width, height, board, pieces, moves, last, turn } = state;
-  const live = !stale && !state.outcome;
+  const live = !stale && !waiting && !state.outcome;
 
   const from = (sq: number) => moves.filter((m) => m.from === sq);
   const targets = selected === null ? [] : from(selected);

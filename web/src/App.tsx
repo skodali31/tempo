@@ -11,6 +11,16 @@ const REPO = "https://github.com/skodali31/tempo";
 
 const SAVED = "tempo-playground-source";
 
+/** How hard the computer tries: moves it looks ahead, and the most positions it checks. */
+const LEVELS = [
+  { name: "Easy", depth: 1, nodes: 2_000 },
+  { name: "Medium", depth: 2, nodes: 20_000 },
+  { name: "Hard", depth: 3, nodes: 80_000 },
+  { name: "Hardest", depth: 4, nodes: 200_000 },
+];
+
+type Side = "white" | "black";
+
 function load(): string {
   try {
     return localStorage.getItem(SAVED) ?? EXAMPLES[0].source;
@@ -43,6 +53,9 @@ export function App() {
   const [cantSwitch, setCantSwitch] = useState(false);
   // Every move flips the logo's pendulum.
   const [beat, setBeat] = useState(0);
+  // The side the computer plays, if any, and how hard it tries.
+  const [computer, setComputer] = useState<Side | null>(null);
+  const [level, setLevel] = useState(1);
 
   const openBuilder = (text: string) => {
     const result = outlineOf(text);
@@ -78,6 +91,39 @@ export function App() {
     setBeat((b) => b + 1);
   };
 
+  const computerTurn = !!state && !state.outcome && !problems.length && computer === state.turn;
+
+  // When it's the computer's turn, it picks a move after a short pause, so the board
+  // shows your move before the search starts.
+  useEffect(() => {
+    if (!computerTurn) return;
+    const timer = setTimeout(() => {
+      const g = game.current;
+      if (!g) return;
+      const { depth, nodes } = LEVELS[level];
+      const m = g.bestMove(depth, nodes);
+      if (m) g.play(m);
+      update();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [computerTurn, state, level]);
+
+  // Taking back against the computer undoes its reply too, so it's your move again.
+  const takeBack = () => {
+    const g = game.current;
+    if (!g) return;
+    g.undo();
+    if (computer && stateOf(g).turn === computer) g.undo();
+    update();
+  };
+
+  const chooseOpponent = (value: string) => {
+    const side = value === "white" || value === "black" ? value : null;
+    setComputer(side);
+    // You play from the bottom of the board.
+    setFlipped(side === "white");
+  };
+
   const countMoves = () => {
     if (!game.current) return;
     const lines: string[] = [];
@@ -96,7 +142,9 @@ export function App() {
     ? ""
     : state.outcome
       ? state.outcome.text
-      : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
+      : computerTurn
+        ? `The computer is thinking${state.check ? " (in check)" : ""}…`
+        : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
 
   const loadGame = (name: string) => {
     const ex = EXAMPLES.find((x) => x.name === name);
@@ -196,6 +244,7 @@ export function App() {
                 state={state}
                 flipped={flipped}
                 stale={stale}
+                waiting={computerTurn}
                 onMove={(m) => {
                   game.current?.play(m);
                   update();
@@ -203,13 +252,7 @@ export function App() {
               />
               {stale && <p className="note">Fix the mistakes to update the board.</p>}
               <div className="controls">
-                <button
-                  disabled={stale || state.history.length === 0}
-                  onClick={() => {
-                    game.current?.undo();
-                    update();
-                  }}
-                >
+                <button disabled={stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)} onClick={takeBack}>
                   Take back
                 </button>
                 <button
@@ -225,6 +268,28 @@ export function App() {
                 <button disabled={stale} onClick={countMoves} title="Count every sequence of moves a few turns deep (perft)">
                   Count moves
                 </button>
+              </div>
+              <div className="opponent">
+                <label>
+                  <span>Play</span>
+                  <select value={computer ?? "none"} onChange={(e) => chooseOpponent(e.target.value)}>
+                    <option value="none">against a friend</option>
+                    <option value="black">as White against the computer</option>
+                    <option value="white">as Black against the computer</option>
+                  </select>
+                </label>
+                {computer && (
+                  <label>
+                    <span>Level</span>
+                    <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
+                      {LEVELS.map((l, i) => (
+                        <option key={l.name} value={i}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
               {perft && (
                 <pre className="perft" aria-label="Move sequences by depth">

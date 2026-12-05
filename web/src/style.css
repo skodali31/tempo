@@ -611,6 +611,21 @@ h2 {
 
 /* Buttons */
 
+.opponent {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+}
+
+.opponent label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
