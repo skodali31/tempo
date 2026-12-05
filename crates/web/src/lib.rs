@@ -9,6 +9,7 @@
 use tempo::check::Side;
 use tempo::game;
 use tempo::interp::{DrawReason, Move, Outcome, Position, WinReason};
+use tempo::search::Search;
 use tempo::{Diagnostic, Program};
 use wasm_bindgen::prelude::*;
 
@@ -57,6 +58,18 @@ impl Session {
     /// Goes back to the start position.
     pub fn reset(&mut self) {
         self.game.reset(&self.program)
+    }
+
+    /// The computer's choice of move, looking up to `depth` moves ahead and at most
+    /// `max_nodes` positions, or `None` once the game is over.
+    pub fn best_move(&self, depth: u32, max_nodes: u64) -> Option<String> {
+        if self.game.moves().is_empty() {
+            return None;
+        }
+        let found = Search::new(&self.program)
+            .max_nodes(max_nodes)
+            .best_move(self.position(), depth)?;
+        Some(self.program.move_name(&found.best))
     }
 
     /// Counts move sequences of `depth` moves from the current position.
@@ -210,6 +223,13 @@ impl Game {
 
     pub fn reset(&mut self) {
         self.0.reset()
+    }
+
+    /// The computer's move by name, or `undefined` once the game is over. The node
+    /// budget arrives as a float since JavaScript has no 64-bit integers by default.
+    #[wasm_bindgen(js_name = bestMove)]
+    pub fn best_move(&self, depth: u32, max_nodes: f64) -> Option<String> {
+        self.0.best_move(depth, max_nodes as u64)
     }
 
     /// Returned as a float: JavaScript numbers hold counts this size exactly.
