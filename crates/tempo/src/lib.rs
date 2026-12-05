@@ -11,7 +11,8 @@
 //! 7. [`codegen`] turns the atoms into standalone Rust source, the fastest mode.
 //!
 //! [`game::Game`] plays a game on the interpreter and keeps the history that draws by
-//! repetition and the fifty-move rule depend on.
+//! repetition and the fifty-move rule depend on, and [`search`] picks moves for a
+//! computer opponent.
 //!
 //! Any problem in steps 1 to 3 comes back as a [`Diagnostic`] pointing at the exact line
 //! and column.
@@ -25,6 +26,7 @@ pub mod interp;
 pub mod ir;
 pub mod lexer;
 pub mod parser;
+pub mod search;
 pub mod vm;
 
 pub use check::Rules;
