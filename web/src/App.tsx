@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Board } from "./Board";
 import Builder from "./Builder";
 import { Editor, type EditorHandle } from "./Editor";
+import { LEVELS, think } from "./engine";
 import { EXAMPLES } from "./examples";
 import { Logo } from "./Logo";
 import type { Item } from "./outline";
@@ -10,14 +11,6 @@ import { compile, outlineOf, stateOf, type Game, type Problem, type State } from
 const REPO = "https://github.com/skodali31/tempo";
 
 const SAVED = "tempo-playground-source";
-
-/** How hard the computer tries: moves it looks ahead, and the most positions it checks. */
-const LEVELS = [
-  { name: "Easy", depth: 1, nodes: 2_000 },
-  { name: "Medium", depth: 2, nodes: 20_000 },
-  { name: "Hard", depth: 3, nodes: 80_000 },
-  { name: "Hardest", depth: 4, nodes: 200_000 },
-];
 
 type Side = "white" | "black";
 
@@ -46,6 +39,8 @@ export function App() {
   const [flipped, setFlipped] = useState(false);
   const [perft, setPerft] = useState<string | null>(null);
   const game = useRef<Game | null>(null);
+  // The rules the current game was built from, for the engine worker to build its own.
+  const compiled = useRef("");
   const editor = useRef<EditorHandle>(null);
   // The builder, when it's open: the outline it started from, and a number that changes
   // whenever it must start over from new text.
@@ -77,6 +72,7 @@ export function App() {
       const history = game.current ? stateOf(game.current).history : [];
       game.current?.free();
       game.current = result.game;
+      compiled.current = source;
       for (const m of history) if (!result.game.play(m)) break;
       setProblems([]);
       setPerft(null);
@@ -94,18 +90,23 @@ export function App() {
   const computerTurn = !!state && !state.outcome && !problems.length && computer === state.turn;
 
   // When it's the computer's turn, it picks a move after a short pause, so the board
-  // shows your move before the search starts.
+  // shows your move before the search starts. If anything changes while it thinks (a
+  // take-back, an edit to the rules), its answer is thrown away.
   useEffect(() => {
-    if (!computerTurn) return;
-    const timer = setTimeout(() => {
+    if (!computerTurn || !state) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const m = await think(compiled.current, state.history, level);
       const g = game.current;
-      if (!g) return;
-      const { depth, nodes } = LEVELS[level];
-      const m = g.bestMove(depth, nodes);
-      if (m) g.play(m);
+      if (cancelled || !m || !g) return;
+      if (stateOf(g).history.length !== state.history.length) return;
+      g.play(m);
       update();
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [computerTurn, state, level]);
 
   // Taking back against the computer undoes its reply too, so it's your move again.

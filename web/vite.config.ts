@@ -7,4 +7,6 @@ export default defineConfig({
   base: "./",
   // The example games live in ../examples.
   server: { fs: { allow: [".."] } },
+  // The engine worker imports the WebAssembly module, which needs ES module workers.
+  worker: { format: "es" },
 });
