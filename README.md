@@ -8,7 +8,7 @@ build them by clicking, and Tempo turns them into a program that knows every leg
 Want knights that also move like a king, or pieces that explode when they capture?
 Instead of writing a chess program for each idea, you describe the rules and Tempo does
 the rest. In the playground you can type the rules or build them visually, then play the
-result right away. The board updates as you edit.
+result right away, against a friend or the computer. The board updates as you edit.
 
 ## A rules file
 
@@ -75,6 +75,9 @@ alone. CI also checks every commit and fails if any mode gets more than 10% slow
   counts as check. Those edge cases had to be right before the counts matched.
 - **Noisy speed checks.** GitHub's machines vary a lot between runs, so CI times each
   commit against the one before it on the same machine instead of using fixed targets.
+- **An opponent that knows no chess.** The computer has to play variants nobody has
+  written yet, so it works out each piece's value from how many squares it can reach,
+  and takes wins and losses straight from the rules file.
 - **An easier way in.** The first beginner mode was Scratch-style blocks, but it was large
   and still felt like programming. The visual builder replaced it.
 
@@ -100,7 +103,7 @@ cd web && npm install && npm run dev
 ## Limits
 
 - Generated Rust code works on boards up to 8×8; the other modes go up to 16×16.
-- Tempo knows the legal moves, but it doesn't play well on its own yet.
+- The computer opponent only looks a few moves ahead, so a strong player will beat it.
 
 Fairy-Stockfish is only run as a separate program to compare results; none of its code is
 included here.
