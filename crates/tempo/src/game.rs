@@ -43,6 +43,13 @@ impl Game {
             .expect("there is always a start position")
     }
 
+    /// The positions since the last capture or promoting piece's move, ending with the
+    /// current one: the only ones that can still come back.
+    pub fn recent_positions(&self) -> &[Position] {
+        let clock = self.clock() as usize;
+        &self.positions[self.positions.len() - 1 - clock..]
+    }
+
     pub fn moves(&self) -> &[Move] {
         &self.moves
     }

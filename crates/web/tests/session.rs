@@ -85,7 +85,9 @@ fn outlines_list_every_line() {
 fn the_computer_answers_with_a_legal_move_until_the_game_ends() {
     let mut s = Session::new(&example("chess.tempo")).unwrap();
     for _ in 0..6 {
-        let m = s.best_move(2, 20_000).expect("the game is still going");
+        let m = s
+            .best_move(2, 20_000, 0, 0)
+            .expect("the game is still going");
         assert!(s.play(&m), "{m} should be legal");
     }
     // Fool's mate leaves Black nothing to answer with.
@@ -93,5 +95,5 @@ fn the_computer_answers_with_a_legal_move_until_the_game_ends() {
     for m in ["f2f3", "e7e5", "g2g4", "d8h4"] {
         assert!(s.play(m));
     }
-    assert_eq!(s.best_move(2, 20_000), None);
+    assert_eq!(s.best_move(2, 20_000, 0, 0), None);
 }

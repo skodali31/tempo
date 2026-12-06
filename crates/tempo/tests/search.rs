@@ -139,3 +139,39 @@ fn timings() {
         }
     }
 }
+
+#[test]
+fn a_losing_side_heads_for_a_repetition() {
+    let program = load("chess.tempo");
+    // Black is a queen down. The king stepping to g8 brings back a position from earlier
+    // in the game, which the rules count towards a draw, so that's Black's best hope.
+    let earlier = program
+        .position_from_fen("6k1/8/8/8/8/8/8/KQ6 w - - 0 1")
+        .unwrap();
+    let now = program
+        .position_from_fen("7k/8/8/8/8/8/8/KQ6 b - - 0 1")
+        .unwrap();
+    let found = Search::new(&program)
+        .history(&[earlier, now])
+        .best_move(&now, 1)
+        .unwrap();
+    assert_eq!(program.move_name(&found.best), "h8g8");
+    assert_eq!(found.score, 0);
+}
+
+#[test]
+fn noise_varies_the_moves_but_keeps_them_legal() {
+    let program = load("chess.tempo");
+    let pos = program.start_position();
+    let legal = program.legal_moves(&pos);
+    let mut chosen = std::collections::HashSet::new();
+    for seed in 0..20 {
+        let found = Search::new(&program)
+            .noise(40, seed)
+            .best_move(&pos, 1)
+            .unwrap();
+        assert!(legal.contains(&found.best));
+        chosen.insert(program.move_name(&found.best));
+    }
+    assert!(chosen.len() > 1, "always played {chosen:?}");
+}

@@ -61,13 +61,16 @@ impl Session {
     }
 
     /// The computer's choice of move, looking up to `depth` moves ahead and at most
-    /// `max_nodes` positions, or `None` once the game is over.
-    pub fn best_move(&self, depth: u32, max_nodes: u64) -> Option<String> {
+    /// `max_nodes` positions, or `None` once the game is over. `noise` makes it play
+    /// less exactly (see [`Search::noise`]), with `seed` picking the random numbers.
+    pub fn best_move(&self, depth: u32, max_nodes: u64, noise: i32, seed: u64) -> Option<String> {
         if self.game.moves().is_empty() {
             return None;
         }
         let found = Search::new(&self.program)
             .max_nodes(max_nodes)
+            .history(self.game.recent_positions())
+            .noise(noise, seed)
             .best_move(self.position(), depth)?;
         Some(self.program.move_name(&found.best))
     }
@@ -226,10 +229,11 @@ impl Game {
     }
 
     /// The computer's move by name, or `undefined` once the game is over. The node
-    /// budget arrives as a float since JavaScript has no 64-bit integers by default.
+    /// budget and seed arrive as floats since JavaScript numbers are floats.
     #[wasm_bindgen(js_name = bestMove)]
-    pub fn best_move(&self, depth: u32, max_nodes: f64) -> Option<String> {
-        self.0.best_move(depth, max_nodes as u64)
+    pub fn best_move(&self, depth: u32, max_nodes: f64, noise: i32, seed: f64) -> Option<String> {
+        self.0
+            .best_move(depth, max_nodes as u64, noise, seed as u64)
     }
 
     /// Returned as a float: JavaScript numbers hold counts this size exactly.

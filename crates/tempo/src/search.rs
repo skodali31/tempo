@@ -12,8 +12,11 @@
 //!   player with less material is ahead.
 //!
 //! The search deepens one move at a time and stops early once it has looked at
-//! `max_nodes` positions, so a slow variant still answers in reasonable time.
+//! `max_nodes` positions, so a slow variant still answers in reasonable time. Given the
+//! game so far, it treats going back to an earlier position as a draw, so it won't
+//! throw away a won game by repeating moves.
 
+use crate::ast::DrawDef;
 use crate::check::{MoveMode, Side, WinRule};
 use crate::interp::{Move, Outcome, Position};
 use crate::ir::{Program, Reach};
@@ -45,6 +48,14 @@ pub struct Search<'a> {
     sign: i32,
     nodes: u64,
     max_nodes: u64,
+    /// Whether coming back to a position counts as a draw (`draw by repetition`).
+    repetition: bool,
+    /// Positions from the game so far, then the ones on the line being searched.
+    seen: Vec<Position>,
+    /// Each move at the top gets up to this much added or taken away at random, so an
+    /// easy opponent doesn't play the same game every time.
+    noise: i32,
+    rng: u64,
 }
 
 impl<'a> Search<'a> {
@@ -60,7 +71,35 @@ impl<'a> Search<'a> {
             sign,
             nodes: 0,
             max_nodes: u64::MAX,
+            repetition: program.draws.contains(&DrawDef::Repetition),
+            seen: Vec::new(),
+            noise: 0,
+            rng: 0,
         }
+    }
+
+    /// The positions played so far in the game. Where the rules draw by repetition, the
+    /// search scores going back to one of them as a draw: good when behind, bad when
+    /// ahead. Only positions since the last capture or promoting move can come back.
+    pub fn history(mut self, positions: &[Position]) -> Search<'a> {
+        self.seen = positions.to_vec();
+        self
+    }
+
+    /// Makes the choice at the top a little random: each move's score moves by up to
+    /// `amount` either way. `seed` picks the random numbers.
+    pub fn noise(mut self, amount: i32, seed: u64) -> Search<'a> {
+        self.noise = amount.max(0);
+        // Any seed, zero included, gives a working xorshift state.
+        self.rng = seed ^ 0x9E37_79B9_7F4A_7C15;
+        self
+    }
+
+    fn random(&mut self, amount: i32) -> i32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 7;
+        self.rng ^= self.rng << 17;
+        (self.rng % (2 * amount as u64 + 1)) as i32 - amount
     }
 
     /// Stops deepening once this many positions have been looked at.
@@ -82,6 +121,7 @@ impl<'a> Search<'a> {
             return None;
         }
         self.nodes = 0;
+        self.seen.push(*pos);
         self.order(pos, &mut moves);
         let mut found = Found {
             best: moves[0],
@@ -94,9 +134,15 @@ impl<'a> Search<'a> {
             let mut best = None;
             for (i, m) in moves.iter().enumerate() {
                 let next = self.program.make(pos, m);
-                let score = -self.negamax(&next, d - 1, -WIN - 1, -alpha, 1);
+                // With noise, every move needs its real score rather than "no better
+                // than the best so far", so the search can't cut any short.
+                let bound = if self.noise > 0 { -WIN - 1 } else { alpha };
+                let mut score = -self.negamax(&next, d - 1, -WIN - 1, -bound, 1);
                 if self.out_of_nodes() && d > 1 {
                     break;
+                }
+                if self.noise > 0 && score.abs() < WIN - 1000 {
+                    score += self.random(self.noise);
                 }
                 if score > alpha {
                     alpha = score;
@@ -120,6 +166,7 @@ impl<'a> Search<'a> {
                 break;
             }
         }
+        self.seen.pop();
         found.nodes = self.nodes;
         Some(found)
     }
@@ -131,6 +178,9 @@ impl<'a> Search<'a> {
     /// The score of `pos` for the side to move, looking `depth` moves ahead.
     fn negamax(&mut self, pos: &Position, depth: u32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
         self.nodes += 1;
+        if self.repetition && self.seen.contains(pos) {
+            return 0;
+        }
         let mut moves = self.program.legal_moves(pos);
         if let Some(outcome) = self.program.outcome(pos, &moves) {
             return self.final_score(pos, outcome, ply);
@@ -142,6 +192,7 @@ impl<'a> Search<'a> {
             return self.evaluate(pos);
         }
         self.order(pos, &mut moves);
+        self.seen.push(*pos);
         let mut best = -WIN - 1;
         for m in &moves {
             let next = self.program.make(pos, m);
@@ -152,6 +203,7 @@ impl<'a> Search<'a> {
                 break;
             }
         }
+        self.seen.pop();
         best
     }
 
