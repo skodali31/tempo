@@ -8,6 +8,8 @@ export interface Piece {
   name: string;
   symbol: string;
   royal: boolean;
+  /** What the computer thinks it's worth, a pawn being about 100. */
+  value: number;
 }
 
 export interface Move {
@@ -33,6 +35,10 @@ export interface State {
   last: Move | null;
   check: boolean;
   outcome: { winner: Side | null; text: string } | null;
+  /** The pieces each side has lost since the start (indexes into `pieces`), most valuable first. */
+  lost: Record<Side, number[]>;
+  /** Whether being ahead in material counts; not in games won by running out of moves. */
+  material: boolean;
 }
 
 /** A problem in a rules file. Lines and columns start at 1. */

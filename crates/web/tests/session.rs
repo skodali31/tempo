@@ -97,3 +97,26 @@ fn the_computer_answers_with_a_legal_move_until_the_game_ends() {
     }
     assert_eq!(s.best_move(2, 20_000, 0, 0), None);
 }
+
+#[test]
+fn reports_lost_pieces_and_values() {
+    let mut s = Session::new(&example("chess.tempo")).unwrap();
+    let state = s.state();
+    assert!(state.contains(r#""lost":{"white":[],"black":[]}"#));
+    assert!(state.contains(r#""name":"pawn","symbol":"P","royal":false,"value":100"#));
+    assert!(state.contains(r#""material":true"#));
+    // White takes a pawn, then Black takes the knight that took it.
+    for m in [
+        "e2e4", "d7d5", "e4d5", "g8f6", "b1c3", "f6d5", "c3d5", "d8d5",
+    ] {
+        assert!(s.play(m), "{m}");
+    }
+    // Pieces are listed by index: 0 is the pawn, 1 the knight.
+    assert!(
+        s.state()
+            .contains(r#""lost":{"white":[1,0],"black":[1,0]}"#)
+    );
+
+    let anti = Session::new(&example("antichess.tempo")).unwrap();
+    assert!(anti.state().contains(r#""material":false"#));
+}

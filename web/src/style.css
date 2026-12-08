@@ -466,6 +466,104 @@ h2 {
   background: #1b1a18;
 }
 
+/* A player's strip above or below the board */
+
+.material {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  max-width: min(100%, 66vh);
+  margin: 4px auto;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.material.to-move {
+  color: var(--ink);
+}
+
+.material .turn {
+  opacity: 0.5;
+}
+
+.material.to-move .turn {
+  opacity: 1;
+}
+
+.taken {
+  display: flex;
+  align-items: center;
+  padding: 2px 8px 2px 4px;
+  border-radius: 999px;
+  background: var(--sq-dark);
+}
+
+.taken-piece {
+  font: 700 22px/1 "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", serif;
+  margin-right: -5px;
+}
+
+.taken-piece:last-child {
+  margin-right: 0;
+}
+
+.taken-piece.white {
+  color: #fffaf0;
+  text-shadow:
+    0 0 1px #000,
+    0 0 1px #000;
+}
+
+.taken-piece.black {
+  color: #1b1a18;
+}
+
+.taken-piece.letter {
+  font: 700 11px/1 var(--display);
+  width: 18px;
+  height: 18px;
+  margin-right: 1px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid #1b1a18;
+  text-shadow: none;
+}
+
+.taken-piece.letter.white {
+  background: #fffaf0;
+  color: #1b1a18;
+}
+
+.taken-piece.letter.black {
+  background: #1b1a18;
+  color: #fffaf0;
+}
+
+.taken-piece.picture {
+  width: 24px;
+  height: 24px;
+  margin-right: -3px;
+}
+
+.taken-piece.picture.white {
+  --piece-fill: #fffaf0;
+  --piece-edge: #1b1a18;
+  --piece-mark: #1b1a18;
+}
+
+.taken-piece.picture.black {
+  --piece-fill: #1b1a18;
+  --piece-edge: #1b1a18;
+  --piece-mark: #fffaf0;
+}
+
+.lead {
+  font: 700 15px/1 var(--mono);
+  color: var(--ink);
+}
+
 .board-wrap {
   position: relative;
   max-width: min(100%, 66vh);
@@ -593,6 +691,66 @@ h2 {
   background: #1b1a18;
   color: #fffaf0;
   text-shadow: none;
+}
+
+/* Invented pieces with a picture of their own. */
+.piece.picture,
+.mini-glyph.picture {
+  display: block;
+  text-shadow: none;
+}
+
+.piece.picture {
+  width: 96cqw;
+  height: 96cqw;
+}
+
+.picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.picture .body {
+  fill: var(--piece-fill);
+  stroke: var(--piece-edge);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.picture .line {
+  fill: none;
+  stroke: var(--piece-mark);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.picture .dot {
+  fill: var(--piece-mark);
+}
+
+.piece.picture.white {
+  --piece-fill: #fffaf0;
+  --piece-edge: #1b1a18;
+  --piece-mark: #1b1a18;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+
+.piece.picture.black {
+  --piece-fill: #1b1a18;
+  --piece-edge: #1b1a18;
+  --piece-mark: #fffaf0;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.35));
+}
+
+.mini-glyph.picture {
+  width: 22px;
+  height: 22px;
+  --piece-fill: none;
+  --piece-edge: currentColor;
+  --piece-mark: currentColor;
 }
 
 .coord {

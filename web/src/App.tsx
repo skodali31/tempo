@@ -5,6 +5,7 @@ import { Editor, type EditorHandle } from "./Editor";
 import { LEVELS, think } from "./engine";
 import { EXAMPLES } from "./examples";
 import { Logo } from "./Logo";
+import { Material } from "./Material";
 import type { Item } from "./outline";
 import { shareLink, unpackRules } from "./share";
 import { compile, outlineOf, stateOf, type Game, type Problem, type State } from "./tempo";
@@ -192,6 +193,11 @@ export function App() {
   };
 
   const stale = problems.length > 0;
+  // The player at the top of the board, and at the bottom, with what to call them.
+  const top: Side = flipped ? "white" : "black";
+  const bottom: Side = flipped ? "black" : "white";
+  const who = (side: Side) =>
+    computer ? (side === computer ? "Computer" : "You") : side === "white" ? "White" : "Black";
   const status = !state
     ? ""
     : state.outcome
@@ -301,6 +307,7 @@ export function App() {
                   {status}
                 </p>
               </div>
+              <Material state={state} side={top} label={who(top)} />
               <Board
                 key={state.history.length + state.name}
                 state={state}
@@ -312,6 +319,7 @@ export function App() {
                   update();
                 }}
               />
+              <Material state={state} side={bottom} label={who(bottom)} />
               {stale && <p className="note">Fix the mistakes to update the board.</p>}
               <div className="controls">
                 <button disabled={stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)} onClick={takeBack}>

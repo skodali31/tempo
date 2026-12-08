@@ -1,6 +1,6 @@
 // The board: drag a piece to where it goes, or click it and then click the square.
 import { useRef, useState, type PointerEvent } from "react";
-import { glyph, lettered } from "./glyphs";
+import { Glyph } from "./glyphs";
 import { squareName, type Move, type State } from "./tempo";
 
 interface Props {
@@ -155,11 +155,7 @@ export function Board({ state, flipped, stale, waiting = false, onMove }: Props)
                   squareName(sq, width) + (piece ? `, ${cell.side} ${piece.name}` : "")
                 }
               >
-                {piece && (
-                  <span className={`piece ${cell.side}${lettered(piece.symbol) ? " letter" : ""}`}>
-                    {glyph(piece.symbol)}
-                  </span>
-                )}
+                {piece && <Glyph piece={piece} side={cell.side} />}
                 {file === cols[0] && <span className="coord rank">{rank + 1}</span>}
                 {rank === rows[height - 1] && (
                   <span className="coord file">{String.fromCharCode(97 + file)}</span>
@@ -171,9 +167,7 @@ export function Board({ state, flipped, stale, waiting = false, onMove }: Props)
       </div>
       {drag?.moved && board[drag.sq] && (
         <div className="ghost" style={{ left: drag.x, top: drag.y, width: drag.size, height: drag.size }} aria-hidden>
-          <span className={`piece ${board[drag.sq]!.side}`}>
-            {glyph(pieces[board[drag.sq]!.piece].symbol)}
-          </span>
+          <Glyph piece={pieces[board[drag.sq]!.piece]} side={board[drag.sq]!.side} />
         </div>
       )}
       {choosing && (

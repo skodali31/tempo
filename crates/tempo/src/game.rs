@@ -43,6 +43,11 @@ impl Game {
             .expect("there is always a start position")
     }
 
+    /// The position the game started from.
+    pub fn start(&self) -> &Position {
+        &self.positions[0]
+    }
+
     /// The positions since the last capture or promoting piece's move, ending with the
     /// current one: the only ones that can still come back.
     pub fn recent_positions(&self) -> &[Position] {

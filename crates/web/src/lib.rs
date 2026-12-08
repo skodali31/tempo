@@ -6,7 +6,7 @@
 //! of Tempo's three modes, since a person clicking moves never needs more speed, and
 //! keeps its history in a [`game::Game`] so draws by repetition and fifty moves count.
 
-use tempo::check::Side;
+use tempo::check::{Side, WinRule};
 use tempo::game;
 use tempo::interp::{DrawReason, Move, Outcome, Position, WinReason};
 use tempo::search::Search;
@@ -21,6 +21,8 @@ use json::Json;
 pub struct Session {
     program: Program,
     game: game::Game,
+    /// What the computer thinks each piece is worth, a pawn being about 100.
+    values: Vec<i32>,
 }
 
 impl Session {
@@ -28,7 +30,12 @@ impl Session {
     pub fn new(source: &str) -> Result<Session, String> {
         let program = tempo::load(source).map_err(|errors| errors_json(source, &errors))?;
         let game = game::Game::new(&program, program.start_position());
-        Ok(Session { program, game })
+        let values = Search::new(&program).values().to_vec();
+        Ok(Session {
+            program,
+            game,
+            values,
+        })
     }
 
     fn position(&self) -> &Position {
@@ -93,13 +100,38 @@ impl Session {
             Some((s, piece)) => Json::object([("side", side(s).into()), ("piece", piece.into())]),
             None => Json::Null,
         }));
-        let pieces = Json::list(p.pieces.iter().map(|piece| {
+        let pieces = Json::list(p.pieces.iter().zip(&self.values).map(|(piece, &value)| {
             Json::object([
                 ("name", piece.name.as_str().into()),
                 ("symbol", piece.symbol.to_string().into()),
                 ("royal", piece.royal.into()),
+                ("value", (value.max(0) as usize).into()),
             ])
         }));
+        // The pieces each side has lost since the start, most valuable first. A promotion
+        // counts as losing the pawn; the piece it became doesn't make up for it here.
+        let count = |at: &Position, s: Side| {
+            let mut n = vec![0usize; p.pieces.len()];
+            for sq in 0..squares {
+                if let Some((owner, piece)) = at.at(sq as u8) {
+                    if owner == s {
+                        n[piece as usize] += 1;
+                    }
+                }
+            }
+            n
+        };
+        let lost = |s: Side| {
+            let (before, now) = (count(self.game.start(), s), count(pos, s));
+            let mut gone: Vec<usize> = (0..p.pieces.len())
+                .flat_map(|i| std::iter::repeat_n(i, before[i].saturating_sub(now[i])))
+                .collect();
+            gone.sort_by_key(|&i| std::cmp::Reverse(self.values[i]));
+            Json::list(gone.into_iter().map(Json::from))
+        };
+        let lost = Json::object([("white", lost(Side::White)), ("black", lost(Side::Black))]);
+        // In games won by running out of moves, being ahead in pieces is no advantage.
+        let material = !p.wins.contains(&WinRule::NoMoves);
         let moves = Json::list(self.game.moves().iter().map(|m| move_json(p, m)));
         let history = Json::list(self.game.played().iter().map(|m| p.move_name(m).into()));
         let outcome = match self.game.outcome() {
@@ -131,6 +163,8 @@ impl Session {
             ),
             ("check", check.into()),
             ("outcome", outcome),
+            ("lost", lost),
+            ("material", material.into()),
         ])
         .to_string()
     }

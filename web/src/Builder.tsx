@@ -24,7 +24,7 @@ import {
   type Cell,
   type Tool,
 } from "./variant";
-import { glyph, lettered } from "./glyphs";
+import { Glyph } from "./glyphs";
 import { writeRules, type Item, type Mode, type Statement } from "./outline";
 
 type Piece = Extract<Item, { kind: "piece" }>;
@@ -85,7 +85,7 @@ export default function Builder({ start, onChange }: Props) {
               onClick={() => setCurrent(i)}
               title={p.name}
             >
-              <span className={`mini-glyph${lettered(p.symbol) ? " letter" : ""}`}>{glyph(p.symbol)}</span>
+              <Glyph piece={p} className="mini-glyph" />
               {p.name}
             </button>
           ))}
@@ -236,7 +236,7 @@ function PieceEditor({ piece, pieces, height, onChange, onRename, onReletter, on
       if (dx === 0 && dy === 0) {
         cells.push(
           <div key="home" className="mg home">
-            <span className={`mini-glyph${lettered(piece.symbol) ? " letter" : ""}`}>{glyph(piece.symbol)}</span>
+            <Glyph piece={piece} className="mini-glyph" />
           </div>,
         );
         continue;
@@ -530,7 +530,7 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
             setCarry({ piece: letter, from: null, x: e.clientX, y: e.clientY, moved: false });
           }}
         >
-          <span className={`piece ${side}${lettered(p.symbol) ? " letter" : ""}`}>{glyph(p.symbol)}</span>
+          <Glyph piece={p} side={side} />
         </button>
       );
     });
@@ -554,9 +554,7 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
                 title={squareName(sq, width)}
               >
                 {piece && !lifted && (
-                  <span className={`piece ${c === c.toUpperCase() ? "white" : "black"}${lettered(piece.symbol) ? " letter" : ""}`}>
-                    {glyph(piece.symbol)}
-                  </span>
+                  <Glyph piece={piece} side={c === c.toUpperCase() ? "white" : "black"} />
                 )}
               </div>
             );
@@ -593,7 +591,10 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
       </div>
       {carry?.moved && (
         <div className="ghost" style={{ left: carry.x, top: carry.y, width: 44, height: 44 }} aria-hidden>
-          <span className={`piece ${carry.piece === carry.piece.toUpperCase() ? "white" : "black"}`}>{glyph(carry.piece)}</span>
+          <Glyph
+            piece={pieces.find((p) => p.symbol.toUpperCase() === carry.piece.toUpperCase()) ?? { name: "", symbol: carry.piece }}
+            side={carry.piece === carry.piece.toUpperCase() ? "white" : "black"}
+          />
         </div>
       )}
     </div>
