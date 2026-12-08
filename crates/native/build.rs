@@ -4,11 +4,12 @@
 use std::path::Path;
 use std::{env, fs};
 
-const GAMES: [(&str, &str); 4] = [
+const GAMES: [(&str, &str); 5] = [
     ("chess", "chess.tempo"),
     ("king_of_the_hill", "king_of_the_hill.tempo"),
     ("antichess", "antichess.tempo"),
     ("atomic", "atomic.tempo"),
+    ("hillside_scramble", "hillside_scramble.tempo"),
 ];
 
 fn main() {

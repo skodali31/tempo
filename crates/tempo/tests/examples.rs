@@ -70,4 +70,12 @@ fn variants() {
         (1, &[0][..])
     );
     assert_eq!(atomic.wins, [WinRule::Checkmate, WinRule::Capturing(5)]);
+
+    let hillside = example("hillside_scramble.tempo");
+    assert_eq!((hillside.width, hillside.height), (8, 7));
+    assert_eq!(hillside.pieces.len(), 7);
+    assert!(hillside.forced_captures && hillside.castles.is_empty());
+    assert!(
+        matches!(&hillside.wins[1], WinRule::Reaching { squares, piece: 6 } if squares.len() == 2)
+    );
 }

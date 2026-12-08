@@ -7,7 +7,7 @@ use std::path::Path;
 
 use tempo::Program;
 use tempo_baseline::reference::POSITIONS;
-use tempo_native::{antichess, atomic, chess, king_of_the_hill};
+use tempo_native::{antichess, atomic, chess, hillside_scramble, king_of_the_hill};
 
 fn load(name: &str) -> Program {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -105,6 +105,7 @@ compare!(chess, chess_position, chess_agrees);
 compare!(king_of_the_hill, koth_position, koth_agrees);
 compare!(antichess, antichess_position, antichess_agrees);
 compare!(atomic, atomic_position, atomic_agrees);
+compare!(hillside_scramble, hillside_position, hillside_agrees);
 
 fn check_reference(max_nodes: u64) {
     let program = load("chess.tempo");
@@ -146,6 +147,7 @@ fn variants_agree_with_interpreter() {
     koth_agrees("king_of_the_hill.tempo", 100);
     antichess_agrees("antichess.tempo", 100);
     atomic_agrees("atomic.tempo", 100);
+    hillside_agrees("hillside_scramble.tempo", 100);
 }
 
 #[test]
@@ -187,6 +189,15 @@ fn atomic_kings_side_by_side_are_never_in_check() {
     let pos = atomic_position(&program, &program.position_from_fen(fen).unwrap());
     assert!(!atomic::in_check(&pos));
     assert_eq!(atomic::legal_moves(&pos).len(), 6);
+}
+
+#[test]
+fn hillside_scramble_ends_when_a_king_reaches_d4_or_e4() {
+    let program = load("hillside_scramble.tempo");
+    let fen = "zclwklcz/pppssppp/8/3K4/8/PPPSSPPP/ZCLW1LCZ b - - 0 1";
+    let pos = hillside_position(&program, &program.position_from_fen(fen).unwrap());
+    assert!(hillside_scramble::game_over(&pos));
+    assert!(hillside_scramble::legal_moves(&pos).is_empty());
 }
 
 #[test]

@@ -34,7 +34,8 @@ win by reaching d4 e4 d5 e5 with king
 ```
 
 The [language guide](docs/language.md) explains every line, and [examples](examples/)
-has full chess, King of the Hill, Antichess, and Atomic. Mistakes get a clear message
+has full chess, King of the Hill, Antichess, and Atomic, plus Hillside Scramble, an
+invented game with zebras, camels and a centre-square win. Mistakes get a clear message
 pointing to the line, with a suggested fix.
 
 ## How fast is it?

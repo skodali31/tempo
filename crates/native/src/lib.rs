@@ -19,6 +19,10 @@ game!(
 );
 game!(antichess, "Antichess, from `examples/antichess.tempo`.");
 game!(atomic, "Atomic chess, from `examples/atomic.tempo`.");
+game!(
+    hillside_scramble,
+    "Hillside Scramble, from `examples/hillside_scramble.tempo`."
+);
 
 /// Random games from the fuzzer: `random::randomN` is the game with seed
 /// `tempo_fuzz::COMPILED_FIRST_SEED + N`.

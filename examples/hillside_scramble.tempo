@@ -1,0 +1,50 @@
+# Hillside Scramble: a short, wide board full of jumping pieces. If you can capture, you
+# must, and a king that reaches the centre wins on the spot.
+
+game "Hillside Scramble"
+board 8 by 7
+
+piece pawn P {
+  step forward quiet
+  step forward-diagonal capture
+  promote on rank 7 to warden lancer zebra camel
+}
+
+# Jumps two up and three across, over anything.
+piece zebra Z { leap (2, 3) }
+
+# Jumps one up and three across, over anything.
+piece camel C { leap (1, 3) }
+
+# Slides up to two squares diagonally, or steps straight ahead.
+piece lancer L {
+  slide diagonal up to 2
+  step forward
+}
+
+# Steps one square straight, or jumps two straight over anything.
+piece skipper S {
+  step orthogonal
+  leap (0, 2)
+}
+
+# A rook that can also jump like a knight.
+piece warden W {
+  slide orthogonal
+  leap (1, 2)
+}
+
+piece king K {
+  step all
+  royal
+}
+
+setup "zclwklcz/pppssppp/8/8/8/PPPSSPPP/ZCLWKLCZ"
+
+rule forced-captures
+
+win by checkmate
+win by reaching d4 e4 with king
+draw by stalemate
+draw by repetition
+draw by fifty-moves
