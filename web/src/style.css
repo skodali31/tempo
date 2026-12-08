@@ -120,6 +120,31 @@ a {
   color: var(--accent);
 }
 
+.top nav .share {
+  background: var(--ink);
+  color: var(--card);
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 5px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.top nav .share:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.share-note {
+  margin: -10px 0 18px;
+  padding: 8px 14px;
+  background: var(--card);
+  border: 1.5px solid var(--ink);
+  border-left: 6px solid var(--sage);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
 .start-from {
   display: flex;
   align-items: center;

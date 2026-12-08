@@ -6,6 +6,7 @@ import { LEVELS, think } from "./engine";
 import { EXAMPLES } from "./examples";
 import { Logo } from "./Logo";
 import type { Item } from "./outline";
+import { shareLink, unpackRules } from "./share";
 import { compile, outlineOf, stateOf, type Game, type Problem, type State } from "./tempo";
 
 const REPO = "https://github.com/skodali31/tempo";
@@ -51,6 +52,8 @@ export function App() {
   // The side the computer plays, if any, and how hard it tries.
   const [computer, setComputer] = useState<Side | null>(null);
   const [level, setLevel] = useState(1);
+  // A line about the last share link: copied, or couldn't be read.
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   const openBuilder = (text: string) => {
     const result = outlineOf(text);
@@ -63,6 +66,8 @@ export function App() {
   useEffect(() => {
     const timer = setTimeout(() => {
       save(source);
+      // A share link left in the address bar no longer matches once the rules change.
+      if (location.hash.startsWith("#rules=")) window.history.replaceState(null, "", location.pathname + location.search);
       const result = compile(source);
       setMs(result.ms);
       if (!result.ok) {
@@ -80,6 +85,54 @@ export function App() {
     }, 150);
     return () => clearTimeout(timer);
   }, [source]);
+
+  // A share link opens with its rules, as a new game. The rules then leave the address,
+  // so reloading keeps your edits rather than going back to the link's version.
+  useEffect(() => {
+    const open = async () => {
+      let shared: string | null;
+      try {
+        shared = await unpackRules(location.hash);
+      } catch {
+        setShareNote("The rules in this link couldn't be read. It may have been cut short when it was copied.");
+        return;
+      }
+      if (shared === null) return;
+      window.history.replaceState(null, "", location.pathname + location.search);
+      game.current?.free();
+      game.current = null;
+      setComputer(null);
+      setFlipped(false);
+      setSource(shared);
+      setBuilder((b) => {
+        if (!b) return b;
+        const result = outlineOf(shared);
+        return result.ok ? { start: result.items, key: Date.now() } : null;
+      });
+      setShareNote(null);
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+
+  const share = async () => {
+    const link = await shareLink(source, location.href);
+    try {
+      await navigator.clipboard.writeText(link);
+      setShareNote("Link copied. Anyone who opens it gets these rules.");
+    } catch {
+      // Without clipboard access, the address bar holds the link to copy by hand.
+      window.history.replaceState(null, "", link);
+      setShareNote("Copy the link from the address bar. Anyone who opens it gets these rules.");
+    }
+  };
+
+  useEffect(() => {
+    if (!shareNote) return;
+    const timer = setTimeout(() => setShareNote(null), 6000);
+    return () => clearTimeout(timer);
+  }, [shareNote]);
 
   const update = () => {
     if (game.current) setState(stateOf(game.current));
@@ -183,10 +236,18 @@ export function App() {
               ))}
             </select>
           </label>
+          <button className="share" onClick={share} title="Copy a link that opens these rules">
+            Share
+          </button>
           <a href={`${REPO}/blob/main/docs/language.md`}>Guide</a>
           <a href={REPO}>GitHub</a>
         </nav>
       </header>
+      {shareNote && (
+        <p className="share-note" role="status">
+          {shareNote}
+        </p>
+      )}
 
       <main className={builder ? "with-builder" : undefined}>
         <section className="card left">
