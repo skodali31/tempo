@@ -5,6 +5,9 @@ build them by clicking, and Tempo turns them into a program that knows every leg
 
 **[Try it in your browser](https://skodali31.github.io/tempo/)**
 
+[![The Tempo playground: the rules of Hillside Scramble on the left, and a game in
+progress on the right, where Black must capture](docs/images/playground.png)](https://skodali31.github.io/tempo/)
+
 Want knights that also move like a king, or pieces that explode when they capture?
 Instead of writing a chess program for each idea, you describe the rules and Tempo does
 the rest. In the playground you can type the rules or build them visually, then play the
