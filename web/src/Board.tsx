@@ -10,10 +10,12 @@ interface Props {
   stale: boolean;
   /** True while the computer is choosing its move: the board looks the same but can't be moved. */
   waiting?: boolean;
+  /** Rings the pieces that can move, because the rules leave only a few moves. */
+  forced?: boolean;
   onMove(name: string): void;
 }
 
-export function Board({ state, flipped, stale, waiting = false, onMove }: Props) {
+export function Board({ state, flipped, stale, waiting = false, forced = false, onMove }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<Move[] | null>(null);
   // A piece being dragged: its square, where the pointer is, the square under the
@@ -34,6 +36,8 @@ export function Board({ state, flipped, stale, waiting = false, onMove }: Props)
   const live = !stale && !waiting && !state.outcome;
 
   const from = (sq: number) => moves.filter((m) => m.from === sq);
+  // Shown until a piece is picked up, so the hint never hides the moves of a chosen piece.
+  const hint = forced && live && selected === null && !drag?.moved;
   const targets = selected === null ? [] : from(selected);
 
   const click = (sq: number) => {
@@ -134,6 +138,8 @@ export function Board({ state, flipped, stale, waiting = false, onMove }: Props)
               live && cell?.side === turn && from(sq).length > 0 && "movable",
               drag?.moved && sq === drag.sq && "lifted",
               drag?.moved && sq === drag.over && sq !== drag.sq && target && "over",
+              hint && cell?.side === turn && from(sq).length > 0 && "forced",
+              hint && moves.length === 1 && moves[0].to === sq && "forced-to",
             ]
               .filter(Boolean)
               .join(" ");

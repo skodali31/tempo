@@ -631,6 +631,43 @@ h2 {
   cursor: pointer;
 }
 
+/* When the rules leave only a few moves, the pieces that can make them are ringed, and
+   with one move left, so is the square it goes to. */
+.sq.forced {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  animation: forced 1.4s ease-in-out infinite;
+}
+
+.sq.forced-to {
+  outline: 3px dashed var(--accent);
+  outline-offset: -4px;
+}
+
+@keyframes forced {
+  50% {
+    outline-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sq.forced {
+    animation: none;
+  }
+}
+
+.forced-note {
+  max-width: min(100%, 66vh);
+  margin: 2px auto 10px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+
 .sq.target::after {
   content: "";
   position: absolute;

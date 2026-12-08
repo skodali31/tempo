@@ -120,3 +120,28 @@ fn reports_lost_pieces_and_values() {
     let anti = Session::new(&example("antichess.tempo")).unwrap();
     assert!(anti.state().contains(r#""material":false"#));
 }
+
+#[test]
+fn says_when_moves_are_forced() {
+    let mut s = Session::new(&example("chess.tempo")).unwrap();
+    assert!(s.state().contains(r#""forced":[]"#));
+    // Check: only moves that answer it are allowed.
+    for m in ["e2e4", "f7f6", "d1h5"] {
+        assert!(s.play(m), "{m}");
+    }
+    assert!(
+        s.state().contains(r#""forced":["check","only"]"#),
+        "g7g6 is the one reply"
+    );
+
+    // Forced captures: once a capture is possible, it's the only kind of move.
+    let mut anti = Session::new(&example("antichess.tempo")).unwrap();
+    assert!(anti.state().contains(r#""forced":[]"#));
+    for m in ["e2e4", "d7d5"] {
+        assert!(anti.play(m), "{m}");
+    }
+    assert!(
+        anti.state().contains(r#""forced":["capture","only"]"#),
+        "e4d5 is the one capture"
+    );
+}

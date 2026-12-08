@@ -39,6 +39,9 @@ export interface State {
   lost: Record<Side, number[]>;
   /** Whether being ahead in material counts; not in games won by running out of moves. */
   material: boolean;
+  /** Why the player to move has fewer choices than usual: a capture is forced, they're in
+   * check, or there's only one legal move. Empty when nothing limits them. */
+  forced: ("capture" | "check" | "only")[];
 }
 
 /** A problem in a rules file. Lines and columns start at 1. */

@@ -5,6 +5,7 @@ import { Editor, type EditorHandle } from "./Editor";
 import { LEVELS, think } from "./engine";
 import { EXAMPLES } from "./examples";
 import { Logo } from "./Logo";
+import { forcedNote } from "./forced";
 import { Material } from "./Material";
 import type { Item } from "./outline";
 import { shareLink, unpackRules } from "./share";
@@ -198,6 +199,9 @@ export function App() {
   const bottom: Side = flipped ? "black" : "white";
   const who = (side: Side) =>
     computer ? (side === computer ? "Computer" : "You") : side === "white" ? "White" : "Black";
+  // A line under the board when the rules leave the player to move only a few moves.
+  const mover = state && who(state.turn);
+  const note = state && !stale ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
   const status = !state
     ? ""
     : state.outcome
@@ -314,12 +318,18 @@ export function App() {
                 flipped={flipped}
                 stale={stale}
                 waiting={computerTurn}
+                forced={state.forced.length > 0}
                 onMove={(m) => {
                   game.current?.play(m);
                   update();
                 }}
               />
               <Material state={state} side={bottom} label={who(bottom)} />
+              {note && (
+                <p className="forced-note" role="status">
+                  {note}
+                </p>
+              )}
               {stale && <p className="note">Fix the mistakes to update the board.</p>}
               <div className="controls">
                 <button disabled={stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)} onClick={takeBack}>

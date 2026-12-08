@@ -145,6 +145,21 @@ impl Session {
             }
         };
         let check = p.pieces.iter().any(|piece| piece.royal) && p.in_check(pos);
+        // Why the player to move has fewer choices than usual, so the page can say so.
+        let moves_now = self.game.moves();
+        let mut forced = Vec::new();
+        if !moves_now.is_empty() {
+            if p.forced_captures && moves_now.iter().all(|m| m.capture) {
+                forced.push("capture");
+            }
+            if check {
+                forced.push("check");
+            }
+            if moves_now.len() == 1 {
+                forced.push("only");
+            }
+        }
+        let forced = Json::list(forced.into_iter().map(Json::from));
         Json::object([
             ("name", p.name.as_str().into()),
             ("width", p.width.into()),
@@ -165,6 +180,7 @@ impl Session {
             ("outcome", outcome),
             ("lost", lost),
             ("material", material.into()),
+            ("forced", forced),
         ])
         .to_string()
     }
