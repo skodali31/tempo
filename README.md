@@ -8,7 +8,8 @@ build them by clicking, and Tempo turns them into a program that knows every leg
 Want knights that also move like a king, or pieces that explode when they capture?
 Instead of writing a chess program for each idea, you describe the rules and Tempo does
 the rest. In the playground you can type the rules or build them visually, then play the
-result right away, against a friend or the computer. The board updates as you edit.
+result right away, against a friend or the computer. The board updates as you edit, and
+the Share button gives you a link that opens your variant for anyone.
 
 ## A rules file
 
