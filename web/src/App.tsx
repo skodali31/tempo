@@ -26,6 +26,25 @@ function load(): string {
   }
 }
 
+const HINTS = "tempo.forced-hints";
+
+/** Whether to point out forced moves; on unless the player turned it off. */
+function loadHints(): boolean {
+  try {
+    return localStorage.getItem(HINTS) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function saveHints(on: boolean) {
+  try {
+    localStorage.setItem(HINTS, on ? "on" : "off");
+  } catch {
+    // As above.
+  }
+}
+
 function save(source: string) {
   try {
     localStorage.setItem(SAVED, source);
@@ -56,6 +75,7 @@ export function App() {
   const [computer, setComputer] = useState<Side | null>(null);
   const [level, setLevel] = useState(1);
   // A line about the last share link: copied, or couldn't be read.
+  const [hints, setHints] = useState(loadHints);
   const [shareNote, setShareNote] = useState<string | null>(null);
 
   const openBuilder = (text: string) => {
@@ -202,7 +222,7 @@ export function App() {
     computer ? (side === computer ? "Computer" : "You") : side === "white" ? "White" : "Black";
   // A line under the board when the rules leave the player to move only a few moves.
   const mover = state && who(state.turn);
-  const note = state && !stale ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
+  const note = state && !stale && hints ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
   const status = !state
     ? ""
     : state.outcome
@@ -331,7 +351,7 @@ export function App() {
                 flipped={flipped}
                 stale={stale}
                 waiting={computerTurn}
-                forced={state.forced.length > 0}
+                forced={hints && state.forced.length > 0}
                 onMove={(m) => {
                   game.current?.play(m);
                   update();
@@ -383,6 +403,23 @@ export function App() {
                     </select>
                   </label>
                 )}
+                <div className="switch-row hints-switch">
+                  <button
+                    id="hints-switch"
+                    className="switch"
+                    role="switch"
+                    aria-checked={hints}
+                    onClick={() => {
+                      setHints(!hints);
+                      saveHints(!hints);
+                    }}
+                  >
+                    <span />
+                  </button>
+                  <label className="switch-label" htmlFor="hints-switch">
+                    Point out forced moves
+                  </label>
+                </div>
               </div>
               {perft && (
                 <pre className="perft" aria-label="Move sequences by depth">
