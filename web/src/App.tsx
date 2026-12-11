@@ -4,6 +4,7 @@ import Builder from "./Builder";
 import { Editor, type EditorHandle } from "./Editor";
 import { LEVELS, think } from "./engine";
 import { EXAMPLES } from "./examples";
+import { Install } from "./Install";
 import { Logo } from "./Logo";
 import { forcedNote } from "./forced";
 import { Material } from "./Material";
@@ -227,7 +228,11 @@ export function App() {
 
   return (
     <div className="app">
+      <a className="skip" href="#board-card">
+        Skip to the board
+      </a>
       <header className="top">
+        <div className="top-inner">
         <a className="brand" href={REPO} aria-label="Tempo on GitHub">
           <Logo beat={beat} />
           <span className="wordmark">tempo</span>
@@ -238,7 +243,7 @@ export function App() {
         </p>
         <nav>
           <label className="start-from">
-            <span>Start from</span>
+            <span className="start-label">Start from</span>
             <select value="" onChange={(e) => loadGame(e.target.value)}>
               <option value="">a game…</option>
               {EXAMPLES.map((ex) => (
@@ -246,12 +251,18 @@ export function App() {
               ))}
             </select>
           </label>
-          <button className="share" onClick={share} title="Copy a link that opens these rules">
+          <Install onNote={setShareNote} />
+          <button className="btn prominent" onClick={share} title="Copy a link that opens these rules">
             Share
           </button>
-          <a href={`${REPO}/blob/main/docs/language.md`}>Guide</a>
-          <a href={REPO}>GitHub</a>
+          <a className="wide-only" href={`${REPO}/blob/main/docs/language.md`}>
+            Guide
+          </a>
+          <a className="wide-only" href={REPO}>
+            GitHub
+          </a>
         </nav>
+        </div>
       </header>
       {shareNote && (
         <p className="share-note" role="status">
@@ -261,13 +272,15 @@ export function App() {
 
       <main className={builder ? "with-builder" : undefined}>
         <section className="card left">
-          <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={!builder} onClick={() => setBuilder(null)}>
-              Write the rules
-            </button>
-            <button role="tab" aria-selected={!!builder} onClick={() => builder || openBuilder(source)}>
-              Build it visually
-            </button>
+          <div className="tabs">
+            <div className="segmented" role="tablist" aria-label="How to edit the rules">
+              <button role="tab" aria-selected={!builder} onClick={() => setBuilder(null)}>
+                Write the rules
+              </button>
+              <button role="tab" aria-selected={!!builder} onClick={() => builder || openBuilder(source)}>
+                Build it visually
+              </button>
+            </div>
             {cantSwitch && !builder && (
               <span className="tab-note">Fix the mistake marked below to open the builder.</span>
             )}
@@ -301,7 +314,7 @@ export function App() {
           </div>
         </section>
 
-        <section className="card right">
+        <section className="card right" id="board-card" tabIndex={-1} aria-label="The board">
           {state && (
             <>
               <div className="title">
@@ -390,7 +403,8 @@ export function App() {
 
       <footer>
         Tempo compiles your rules to a move generator, in your browser, with WebAssembly.{" "}
-        <a href={REPO}>Source and speed numbers on GitHub</a>.
+        <a href={REPO}>Source and speed numbers on GitHub</a>, and the{" "}
+        <a href={`${REPO}/blob/main/docs/language.md`}>guide to writing rules</a>.
       </footer>
     </div>
   );

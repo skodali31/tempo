@@ -14,6 +14,10 @@ the rest. In the playground you can type the rules or build them visually, then 
 result right away, against a friend or the computer. The board updates as you edit, and
 the Share button gives you a link that opens your variant for anyone.
 
+On a Mac you can keep Tempo as an app with its own window and Dock icon: in Safari choose
+**File › Add to Dock**, or in Chrome or Edge press **Install** at the top of the page. It
+works offline once installed.
+
 ## A rules file
 
 ```
