@@ -1238,32 +1238,53 @@ h2 {
 
 /* Under the board */
 
-.opponent {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 16px;
-  margin: 0 0 12px;
+/* Settings for the game: a grouped list, one setting per row, its name on the left and
+   its control on the right, as in a settings pane. */
+.settings {
+  max-width: min(100%, 66vh);
+  margin: 0 auto 12px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
 }
 
-.opponent label {
+.setting {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--label-2);
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 500;
+  color: var(--label);
 }
 
-.hints-switch {
+.setting + .setting {
+  border-top: 0.5px solid var(--separator);
+}
+
+.setting > label {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
   align-items: center;
-  padding: 0;
-  color: var(--label-2);
-  font-weight: 500;
+  cursor: pointer;
 }
 
-.hints-switch .switch-label {
-  padding-top: 0;
+/* In a row the pop-up is quiet: the chosen value in secondary text, with its arrows. */
+.setting select {
+  min-width: 0;
+  max-width: 70%;
+  min-height: 32px;
+  margin-right: -10px;
+  background-color: transparent;
+  color: var(--label-2);
+  text-align: right;
+  text-align-last: right;
+}
+
+.setting select:hover {
+  background-color: var(--fill-2);
 }
 
 .controls {
@@ -1906,6 +1927,21 @@ footer {
 }
 
 .switch[aria-checked="true"] span {
+  transform: translateX(16px);
+}
+
+/* The smaller switch, for a single row of a settings list. */
+.switch.small {
+  width: 38px;
+  height: 22px;
+}
+
+.switch.small span {
+  width: 18px;
+  height: 18px;
+}
+
+.switch.small[aria-checked="true"] span {
   transform: translateX(16px);
 }
 

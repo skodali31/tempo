@@ -391,17 +391,17 @@ export function App() {
                   Count moves
                 </button>
               </div>
-              <div className="opponent">
-                <label>
+              <div className="settings" role="group" aria-label="Game settings">
+                <label className="setting">
                   <span>Play</span>
                   <select value={computer ?? "none"} onChange={(e) => chooseOpponent(e.target.value)}>
-                    <option value="none">against a friend</option>
-                    <option value="black">as White against the computer</option>
-                    <option value="white">as Black against the computer</option>
+                    <option value="none">with a friend</option>
+                    <option value="black">White vs. computer</option>
+                    <option value="white">Black vs. computer</option>
                   </select>
                 </label>
                 {computer && (
-                  <label>
+                  <label className="setting">
                     <span>Level</span>
                     <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
                       {LEVELS.map((l, i) => (
@@ -412,10 +412,11 @@ export function App() {
                     </select>
                   </label>
                 )}
-                <div className="switch-row hints-switch">
+                <div className="setting">
+                  <label htmlFor="hints-switch">Point out forced moves</label>
                   <button
                     id="hints-switch"
-                    className="switch"
+                    className="switch small"
                     role="switch"
                     aria-checked={hints}
                     onClick={() => {
@@ -425,9 +426,6 @@ export function App() {
                   >
                     <span />
                   </button>
-                  <label className="switch-label" htmlFor="hints-switch">
-                    Point out forced moves
-                  </label>
                 </div>
               </div>
               {perft && (
