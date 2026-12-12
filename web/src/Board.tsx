@@ -1,5 +1,5 @@
 // The board: drag a piece to where it goes, or click it and then click the square.
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Glyph } from "./glyphs";
 import { squareName, type Move, type State } from "./tempo";
 
@@ -14,6 +14,11 @@ interface Props {
   forced?: boolean;
   onMove(name: string): void;
 }
+
+// The board is drawn afresh after every move, so these remember, across boards, how many
+// moves the last one showed and whether its move was made by dragging.
+let shownMoves = -1;
+let dropped = false;
 
 export function Board({ state, flipped, stale, waiting = false, forced = false, onMove }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -34,6 +39,15 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
   const skipClick = useRef(false);
   const { width, height, board, pieces, moves, last, turn } = state;
   const live = !stale && !waiting && !state.outcome;
+
+  // A move just made by a click, or by the computer, slides its piece from where it was.
+  // A dragged piece is already where it lands, and taking back or starting over doesn't
+  // slide anything.
+  const [slides] = useState(() => !dropped && last !== null && state.history.length === shownMoves + 1);
+  useEffect(() => {
+    shownMoves = state.history.length;
+    dropped = false;
+  }, [state.history.length]);
 
   const from = (sq: number) => moves.filter((m) => m.from === sq);
   // Shown until a piece is picked up, so the hint never hides the moves of a chosen piece.
@@ -59,6 +73,7 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
   /** Plays the move from `fromSq` to `toSq`, asking which piece if it promotes. */
   const moveTo = (fromSq: number, toSq: number) => {
     const here = from(fromSq).filter((m) => m.to === toSq);
+    dropped = here.length > 0;
     if (here.length === 1) {
       onMove(here[0].name);
       setSelected(null);
@@ -115,6 +130,13 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
   const rows = Array.from({ length: height }, (_, i) => (flipped ? i : height - 1 - i));
   const cols = Array.from({ length: width }, (_, i) => (flipped ? width - 1 - i : i));
 
+  // How far, in squares as drawn, the last move's piece travelled.
+  const at = (sq: number) => [cols.indexOf(sq % width), rows.indexOf(Math.floor(sq / width))];
+  const slide =
+    slides && last
+      ? ({ "--dx": at(last.from)[0] - at(last.to)[0], "--dy": at(last.from)[1] - at(last.to)[1] } as CSSProperties)
+      : undefined;
+
   return (
     <div className={`board-wrap${stale ? " stale" : ""}`}>
       <div
@@ -134,6 +156,7 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
               sq === selected && "selected",
               last && (sq === last.from || sq === last.to) && "last",
               sq === checked && "checked",
+              slide && sq === last!.to && "arrived",
               target && (target.capture ? "capture" : "target"),
               live && cell?.side === turn && from(sq).length > 0 && "movable",
               drag?.moved && sq === drag.sq && "lifted",
@@ -148,6 +171,7 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
               <button
                 key={sq}
                 className={classes}
+                style={slide && sq === last!.to ? slide : undefined}
                 data-sq={sq}
                 onClick={() => {
                   if (skipClick.current) skipClick.current = false;
@@ -191,7 +215,13 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
               {pieces[m.promotion!].name}
             </button>
           ))}
-          <button className="quiet" onClick={() => setChoosing(null)}>
+          <button
+            className="quiet"
+            onClick={() => {
+              dropped = false;
+              setChoosing(null);
+            }}
+          >
             Cancel
           </button>
         </div>

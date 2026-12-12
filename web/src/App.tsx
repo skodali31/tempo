@@ -153,7 +153,7 @@ export function App() {
 
   useEffect(() => {
     if (!shareNote) return;
-    const timer = setTimeout(() => setShareNote(null), 6000);
+    const timer = setTimeout(() => setShareNote(null), 8000);
     return () => clearTimeout(timer);
   }, [shareNote]);
 
@@ -284,11 +284,20 @@ export function App() {
         </nav>
         </div>
       </header>
-      {shareNote && (
-        <p className="share-note" role="status">
-          {shareNote}
-        </p>
-      )}
+      {/* Notes float over the page rather than pushing it down. The region is always
+          there so screen readers announce what appears in it. */}
+      <div className="toast-region" role="status">
+        {shareNote && (
+          <p className="share-note" key={shareNote}>
+            <span>{shareNote}</span>
+            <button className="toast-close" onClick={() => setShareNote(null)} aria-label="Dismiss">
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </button>
+          </p>
+        )}
+      </div>
 
       <main className={builder ? "with-builder" : undefined}>
         <section className="card left">
