@@ -141,7 +141,11 @@ impl Session {
                     Outcome::Win(s, _) => side(s).into(),
                     Outcome::Draw(_) => Json::Null,
                 };
-                Json::object([("winner", winner), ("text", outcome_text(p, o).into())])
+                Json::object([
+                    ("winner", winner),
+                    ("reason", outcome_reason(o).into()),
+                    ("text", outcome_text(p, o).into()),
+                ])
             }
         };
         let check = p.pieces.iter().any(|piece| piece.royal) && p.in_check(pos);
@@ -194,6 +198,19 @@ fn move_json(p: &Program, m: &Move) -> Json {
         ("promotion", m.promotion.map_or(Json::Null, Json::from)),
         ("capture", m.capture.into()),
     ])
+}
+
+/// How the game ended, as a short code the page can pick a headline for.
+fn outcome_reason(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Draw(DrawReason::NoMoves) => "stalemate",
+        Outcome::Draw(DrawReason::Repetition) => "repetition",
+        Outcome::Draw(DrawReason::FiftyMoves) => "fifty-moves",
+        Outcome::Win(_, WinReason::Checkmate) => "checkmate",
+        Outcome::Win(_, WinReason::NoMoves) => "no-moves",
+        Outcome::Win(_, WinReason::Captured(_)) => "captured",
+        Outcome::Win(_, WinReason::Reached(_)) => "reached",
+    }
 }
 
 fn outcome_text(p: &Program, outcome: Outcome) -> String {

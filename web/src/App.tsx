@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Board } from "./Board";
+import { Board, type Ending } from "./Board";
 import Builder from "./Builder";
 import { Editor, type EditorHandle } from "./Editor";
 import { LEVELS, think } from "./engine";
@@ -17,6 +17,21 @@ const REPO = "https://github.com/skodali31/tempo";
 const SAVED = "tempo-playground-source";
 
 type Side = "white" | "black";
+
+/** What the end screen says: a headline, then who won or why it's a draw. */
+function endingOf(outcome: NonNullable<State["outcome"]>, computer: Side | null): Ending {
+  const { winner, reason, text } = outcome;
+  const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1) + ".";
+  if (!winner) {
+    const why = text.replace(/^Draw: /, "");
+    return { title: reason === "stalemate" ? "Stalemate" : "Draw", detail: sentence(why), loser: null };
+  }
+  const loser = winner === "white" ? "black" : "white";
+  const wins = computer ? (winner === computer ? "The computer wins" : "You win") : `${winner === "white" ? "White" : "Black"} wins`;
+  if (reason === "checkmate") return { title: "Checkmate", detail: `${wins}.`, loser };
+  const how = text.replace(/^(White|Black) wins /, "");
+  return { title: computer ? (winner === computer ? "You lose" : "You win") : wins, detail: sentence(how), loser };
+}
 
 function load(): string {
   try {
@@ -223,6 +238,7 @@ export function App() {
   // A line under the board when the rules leave the player to move only a few moves.
   const mover = state && who(state.turn);
   const note = state && !stale && hints ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
+  const ending = state?.outcome ? endingOf(state.outcome, computer) : null;
   const status = !state
     ? ""
     : state.outcome
@@ -361,6 +377,11 @@ export function App() {
                 stale={stale}
                 waiting={computerTurn}
                 forced={hints && state.forced.length > 0}
+                ending={ending}
+                onPlayAgain={() => {
+                  game.current?.reset();
+                  update();
+                }}
                 onMove={(m) => {
                   game.current?.play(m);
                   update();

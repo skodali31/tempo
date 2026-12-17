@@ -1,5 +1,13 @@
 // The board: drag a piece to where it goes, or click it and then click the square.
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { Glyph } from "./glyphs";
 import { squareName, type Move, type State } from "./tempo";
 
@@ -13,6 +21,17 @@ interface Props {
   /** Rings the pieces that can move, because the rules leave only a few moves. */
   forced?: boolean;
   onMove(name: string): void;
+  /** What the end screen says when the game is over. */
+  ending?: Ending | null;
+  /** Starts the game again, from the end screen. */
+  onPlayAgain?(): void;
+}
+
+export interface Ending {
+  title: string;
+  detail: string;
+  /** The losing side, whose king tips over; none for a draw. */
+  loser: "white" | "black" | null;
 }
 
 // The board is drawn afresh after every move, so these remember, across boards, how many
@@ -20,7 +39,7 @@ interface Props {
 let shownMoves = -1;
 let dropped = false;
 
-export function Board({ state, flipped, stale, waiting = false, forced = false, onMove }: Props) {
+export function Board({ state, flipped, stale, waiting = false, forced = false, onMove, ending, onPlayAgain }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<Move[] | null>(null);
   // A piece being dragged: its square, where the pointer is, the square under the
@@ -122,6 +141,11 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
     if (to !== null && to !== drag.sq) moveTo(drag.sq, to);
   };
 
+  const cancelPromotion = () => {
+    dropped = false;
+    setChoosing(null);
+  };
+
   // A royal piece in check is marked.
   const checked =
     state.check &&
@@ -157,6 +181,7 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
               last && (sq === last.from || sq === last.to) && "last",
               sq === checked && "checked",
               slide && sq === last!.to && "arrived",
+              choosing && sq === choosing[0].to && "promoting",
               target && (target.capture ? "capture" : "target"),
               live && cell?.side === turn && from(sq).length > 0 && "movable",
               drag?.moved && sq === drag.sq && "lifted",
@@ -201,31 +226,164 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
         </div>
       )}
       {choosing && (
-        <div className="promote" role="dialog" aria-label="Promote to">
+        <Promotion
+          choices={choosing}
+          state={state}
+          at={at(choosing[0].to)}
+          onChoose={(m) => {
+            onMove(m.name);
+            setChoosing(null);
+            setSelected(null);
+          }}
+          onCancel={cancelPromotion}
+        />
+      )}
+      {ending && !stale && <EndScreen ending={ending} state={state} onPlayAgain={onPlayAgain} />}
+    </div>
+  );
+}
+
+/** Choosing what a promoting piece becomes: a card beside the square, one tile per piece. */
+function Promotion({
+  choices,
+  state,
+  at: [col, row],
+  onChoose,
+  onCancel,
+}: {
+  choices: Move[];
+  state: State;
+  at: number[];
+  onChoose(m: Move): void;
+  onCancel(): void;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  // Where the card sits, and where on it the square is, so it grows out of the square.
+  const [place, setPlace] = useState<{ left: number; origin: number } | null>(null);
+  const side = state.turn;
+  // Below the square when it's in the top half of the board, above it otherwise.
+  const below = row < state.height / 2;
+
+  // Centred on the square's column, but kept inside the board.
+  useLayoutEffect(() => {
+    const el = card.current;
+    const board = el?.parentElement;
+    if (!el || !board) return;
+    const width = board.clientWidth;
+    const centre = ((col + 0.5) / state.width) * width;
+    const left = Math.max(6, Math.min(width - el.offsetWidth - 6, centre - el.offsetWidth / 2));
+    setPlace({ left, origin: centre - left });
+    el.querySelector<HTMLButtonElement>(".promote-tile")?.focus();
+  }, [col, state.width]);
+
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onCancel();
+      return;
+    }
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const tiles = [...(card.current?.querySelectorAll<HTMLButtonElement>(".promote-tile") ?? [])];
+    const i = tiles.indexOf(document.activeElement as HTMLButtonElement);
+    tiles[(i + step + tiles.length) % tiles.length]?.focus();
+  };
+
+  const edge = `${((below ? row + 1 : state.height - row) / state.height) * 100}%`;
+  const origin = `${place ? `${place.origin}px` : "50%"} ${below ? "top" : "bottom"}`;
+  return (
+    <>
+      <div className="promote-scrim" onClick={onCancel} aria-hidden />
+      <div
+        ref={card}
+        className="promote"
+        role="dialog"
+        aria-label="Promote to"
+        onKeyDown={keys}
+        style={{
+          left: place?.left ?? "50%",
+          visibility: place ? undefined : "hidden",
+          [below ? "top" : "bottom"]: `calc(${edge} + 6px)`,
+          transformOrigin: origin,
+        }}
+      >
+        <div className="promote-head">
           <span>Promote to</span>
-          {choosing.map((m) => (
-            <button
-              key={m.name}
-              onClick={() => {
-                onMove(m.name);
-                setChoosing(null);
-                setSelected(null);
-              }}
-            >
-              {pieces[m.promotion!].name}
-            </button>
-          ))}
-          <button
-            className="quiet"
-            onClick={() => {
-              dropped = false;
-              setChoosing(null);
-            }}
-          >
-            Cancel
+          <button className="promote-close" onClick={onCancel} aria-label="Cancel">
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
-      )}
+        <div className="promote-tiles">
+          {choices.map((m) => {
+            const piece = state.pieces[m.promotion!];
+            return (
+              <button key={m.name} className="promote-tile" onClick={() => onChoose(m)} aria-label={piece.name}>
+                <span className="promote-face">
+                  <Glyph piece={piece} side={side} />
+                </span>
+                <span className="promote-name">{piece.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Over the board when the game ends: who won and how, with the loser's king tipped over. */
+function EndScreen({ ending, state, onPlayAgain }: { ending: Ending; state: State; onPlayAgain?(): void }) {
+  const [open, setOpen] = useState(true);
+  const again = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) again.current?.focus({ preventScroll: true });
+  }, [open]);
+  if (!open) return null;
+
+  // The piece that stands for each side: its royal piece, or failing that its king.
+  const king = state.pieces.find((p) => p.royal) ?? state.pieces.find((p) => p.name === "king");
+  return (
+    <div
+      className="end-scrim"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <div className="end-card" role="dialog" aria-labelledby="end-title" aria-describedby="end-detail">
+        {king && (
+          <div className="end-kings" aria-hidden>
+            {ending.loser ? (
+              <span className="end-king fallen">
+                <Glyph piece={king} side={ending.loser} />
+              </span>
+            ) : (
+              <>
+                <span className="end-king">
+                  <Glyph piece={king} side="white" />
+                </span>
+                <span className="end-king">
+                  <Glyph piece={king} side="black" />
+                </span>
+              </>
+            )}
+          </div>
+        )}
+        <h3 id="end-title">{ending.title}</h3>
+        <p id="end-detail">{ending.detail}</p>
+        <div className="end-actions">
+          <button className="btn" onClick={() => setOpen(false)}>
+            View board
+          </button>
+          {onPlayAgain && (
+            <button ref={again} className="btn prominent" onClick={onPlayAgain}>
+              Play again
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

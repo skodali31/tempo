@@ -23,7 +23,7 @@ fn plays_and_takes_back_moves() {
     let state = s.state();
     assert!(state.contains(r#""moves":[]"#));
     assert!(state.contains(r#""check":true"#));
-    assert!(state.contains(r#""text":"Black wins by checkmate""#));
+    assert!(state.contains(r#""reason":"checkmate","text":"Black wins by checkmate""#));
     assert!(state.contains(r#""history":["f2f3","e7e5","g2g4","d8h4"]"#));
     assert!(s.undo());
     assert!(s.state().contains(r#""outcome":null"#));

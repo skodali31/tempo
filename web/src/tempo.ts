@@ -34,7 +34,12 @@ export interface State {
   history: string[];
   last: Move | null;
   check: boolean;
-  outcome: { winner: Side | null; text: string } | null;
+  outcome: {
+    winner: Side | null;
+    /** How it ended, for the end screen's headline. */
+    reason: "checkmate" | "no-moves" | "captured" | "reached" | "stalemate" | "repetition" | "fifty-moves";
+    text: string;
+  } | null;
   /** The pieces each side has lost since the start (indexes into `pieces`), most valuable first. */
   lost: Record<Side, number[]>;
   /** Whether being ahead in material counts; not in games won by running out of moves. */
