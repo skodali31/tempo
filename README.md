@@ -5,7 +5,7 @@ build them by clicking, and Tempo turns them into a program that knows every leg
 
 **[Try it in your browser](https://skodali31.github.io/tempo/)**
 
-[![King of the Hill in Tempo, with a knight selected on the left and editable rules on the right](docs/images/playground.png)](https://skodali31.github.io/tempo/)
+[![King of the Hill, with move history on the left, legal knight moves lit in turquoise and the visual builder on the right](docs/images/playground.png)](https://skodali31.github.io/tempo/)
 
 Want knights that also move like a king, or pieces that explode when they capture?
 Instead of writing a chess program for each idea, you describe the rules and Tempo does
@@ -16,6 +16,27 @@ the Share button gives you a link that opens your variant for anyone.
 On a Mac you can keep Tempo as an app with its own window and Dock icon: in Safari choose
 **File › Add to Dock**, or in Chrome or Edge press **Install** at the top of the page. It
 works offline once installed.
+
+## Play and review moves
+
+Select a piece to light up its legal destinations, then click a square or drag the
+piece there. On wide screens the two panel buttons in the header let you hide the
+move list or the rules editor for a larger board.
+
+Use **Previous move** and **Next move** below the board, drag the timeline or select
+a move in the list to inspect an earlier position. **Back to game** returns to the
+latest position. **Take back** undoes a move, including the computer’s reply if it
+has played one.
+
+Under **Opponent**, choose a side to play against the computer. The four levels
+are Adagio (easy), Andante (medium), Allegro (hard) and Presto (hardest).
+
+While the computer thinks, click or drag to queue one **premove**. The two violet
+squares show your choice. Press Escape or choose **Cancel premove** to clear it.
+Tempo plays it only if it’s legal after the reply. If you have a choice of
+promotion pieces, Tempo waits for you to pick one.
+
+![White has queued the knight from g1 to f3 while the computer thinks](docs/images/premove.png)
 
 ## Save a variant and play it later
 

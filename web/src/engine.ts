@@ -19,10 +19,10 @@ export interface Reply {
 
 /** How hard the computer tries: moves it looks ahead, the most positions it checks, and how much randomness it adds. */
 export const LEVELS = [
-  { name: "Easy", depth: 1, nodes: 2_000, noise: 80 },
-  { name: "Medium", depth: 2, nodes: 20_000, noise: 25 },
-  { name: "Hard", depth: 3, nodes: 100_000, noise: 0 },
-  { name: "Hardest", depth: 4, nodes: 400_000, noise: 0 },
+  { name: "Adagio", difficulty: "Easy", depth: 1, nodes: 2_000, noise: 80 },
+  { name: "Andante", difficulty: "Medium", depth: 2, nodes: 20_000, noise: 25 },
+  { name: "Allegro", difficulty: "Hard", depth: 3, nodes: 100_000, noise: 0 },
+  { name: "Presto", difficulty: "Hardest", depth: 4, nodes: 400_000, noise: 0 },
 ];
 
 let worker: Worker | null = null;

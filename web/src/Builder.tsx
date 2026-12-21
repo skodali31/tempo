@@ -1,6 +1,6 @@
 // The visual builder: make a variant by clicking and dragging instead of typing. It edits
 // the same outline the text turns into and writes the rules file after every change, so
-// the text and the board on the right follow along, and switching back loses nothing.
+// the text and the board follow along, and switching back loses nothing.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   REACH,
@@ -53,7 +53,7 @@ export default function Builder({ start, onChange }: Props) {
 
   return (
     <div className="builder">
-      <Section title="The game" number={1}>
+      <Section title="Board" number={1}>
         <div className="row">
           <label className="field grow">
             <span>Name</span>
@@ -63,9 +63,7 @@ export default function Builder({ start, onChange }: Props) {
               onChange={(e) => {
                 const name = e.target.value.replace(/["\\]/g, "");
                 update(
-                  game
-                    ? items.map((x) => (x === game ? { ...x, name } : x))
-                    : insert(items, { kind: "game", name }),
+                  game ? items.map((x) => (x === game ? { ...x, name } : x)) : insert(items, { kind: "game", name }),
                 );
               }}
             />
@@ -75,16 +73,10 @@ export default function Builder({ start, onChange }: Props) {
         </div>
       </Section>
 
-      <Section title="The pieces" number={2} hint="Pick a piece, then click squares to say where it can go.">
+      <Section title="Pieces" number={2} hint="Pick a piece, then click squares to say where it can go.">
         <div className="piece-tabs" role="tablist">
           {pieces.map((p, i) => (
-            <button
-              key={i}
-              role="tab"
-              aria-selected={p === piece}
-              onClick={() => setCurrent(i)}
-              title={p.name}
-            >
+            <button key={i} role="tab" aria-selected={p === piece} onClick={() => setCurrent(i)} title={p.name}>
               <Glyph piece={p} className="mini-glyph" />
               {p.name}
             </button>
@@ -123,8 +115,9 @@ export default function Builder({ start, onChange }: Props) {
       </Section>
 
       <Section
-        title="The starting position"
+        title="Setup"
         number={3}
+        forceOpen={pickingGoals}
         hint={
           pickingGoals
             ? "Click squares to make them goals. Click Done when you're finished."
@@ -140,7 +133,7 @@ export default function Builder({ start, onChange }: Props) {
         />
       </Section>
 
-      <Section title="Rules and winning" number={4}>
+      <Section title="Win conditions" number={4}>
         <Rules
           items={items}
           pieces={pieces}
@@ -155,15 +148,34 @@ export default function Builder({ start, onChange }: Props) {
   );
 }
 
-function Section({ title, number, hint, children }: { title: string; number: number; hint?: string; children: ReactNode }) {
+function Section({
+  title,
+  number,
+  hint,
+  children,
+  forceOpen,
+}: {
+  forceOpen?: boolean;
+  title: string;
+  number: number;
+  hint?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(number === 2);
+  useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen]);
   return (
     <section className="b-section">
       <h3>
-        <span className="num">{number}</span>
-        {title}
+        <button className="disclosure" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {title}
+        </button>
       </h3>
-      {hint && <p className="hint">{hint}</p>}
-      {children}
+      <div hidden={!open}>
+        {hint && <p className="hint">{hint}</p>}
+        {children}
+      </div>
     </section>
   );
 }
@@ -267,38 +279,122 @@ function PieceEditor({ piece, pieces, height, onChange, onRename, onReletter, on
 
   return (
     <div className="piece-editor">
-      <div className="row">
-        <label className="field grow">
-          <span>Name</span>
-          <input
-            value={name}
-            className={nameOk ? undefined : "bad"}
-            onChange={(e) => setName(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
-            onBlur={commitName}
-            onKeyDown={(e) => e.key === "Enter" && commitName()}
-          />
-        </label>
-        <label className="field">
-          <span>Letter</span>
-          <input
-            className="letter-input"
-            value={piece.symbol}
-            maxLength={1}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => {
-              const c = e.target.value.slice(-1).toUpperCase();
-              if (/^[A-Z]$/.test(c) && !others.some((p) => p.symbol.toUpperCase() === c)) onReletter(c);
-            }}
-          />
-        </label>
-        {onDelete && (
-          <button className="quiet danger" onClick={onDelete}>
-            Delete piece
-          </button>
+      <details className="piece-options">
+        <summary>
+          Piece settings · {piece.name} ({piece.symbol})
+        </summary>
+        <div className="row">
+          <label className="field grow">
+            <span>Name</span>
+            <input
+              value={name}
+              className={nameOk ? undefined : "bad"}
+              onChange={(e) => setName(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
+              onBlur={commitName}
+              onKeyDown={(e) => e.key === "Enter" && commitName()}
+            />
+          </label>
+          <label className="field">
+            <span>Letter</span>
+            <input
+              className="letter-input"
+              value={piece.symbol}
+              maxLength={1}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => {
+                const c = e.target.value.slice(-1).toUpperCase();
+                if (/^[A-Z]$/.test(c) && !others.some((p) => p.symbol.toUpperCase() === c)) onReletter(c);
+              }}
+            />
+          </label>
+          {onDelete && (
+            <button className="quiet danger" onClick={onDelete}>
+              Delete piece
+            </button>
+          )}
+        </div>
+        {!nameOk && (
+          <p className="field-note">Use small letters, numbers, and dashes, and a name no other piece has.</p>
         )}
-      </div>
-      {!nameOk && <p className="field-note">Use small letters, numbers, and dashes, and a name no other piece has.</p>}
 
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={royal}
+            onChange={() =>
+              setBody(royal ? piece.body.filter((s) => s.kind !== "royal") : [...piece.body, { kind: "royal" }])
+            }
+          />
+          Royal: can be put in check, like a king
+        </label>
+        {others.length > 0 && (
+          <div className="promote-edit">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!promote}
+                onChange={() =>
+                  setBody(
+                    promote
+                      ? piece.body.filter((s) => s.kind !== "promote")
+                      : [
+                          ...piece.body,
+                          {
+                            kind: "promote",
+                            rank: height,
+                            to: [others.find((p) => !p.body.some((s) => s.kind === "royal"))?.name ?? others[0].name],
+                          },
+                        ],
+                  )
+                }
+              />
+              Promotes on rank
+              {promote && (
+                <input
+                  type="number"
+                  className="small-number"
+                  min={1}
+                  max={height}
+                  value={promote.rank}
+                  onChange={(e) => {
+                    const rank = Math.max(1, Math.min(height, Number(e.target.value) || 1));
+                    setBody(piece.body.map((s) => (s === promote ? { ...promote, rank } : s)));
+                  }}
+                />
+              )}
+            </label>
+            {promote && (
+              <div className="chips" aria-label="Promotes to">
+                {others.map((p) => {
+                  const on = promote.to.includes(p.name);
+                  return (
+                    <button
+                      key={p.name}
+                      className={`chip${on ? " on" : ""}`}
+                      aria-pressed={on}
+                      disabled={on && promote.to.length === 1}
+                      onClick={() =>
+                        setBody(
+                          piece.body.map((s) =>
+                            s === promote
+                              ? {
+                                  ...promote,
+                                  to: on ? promote.to.filter((n) => n !== p.name) : [...promote.to, p.name],
+                                }
+                              : s,
+                          ),
+                        )
+                      }
+                    >
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </details>
       <div className="move-area">
         <div>
           <div className="move-grid" style={{ gridTemplateColumns: `repeat(${REACH * 2 + 1}, 1fr)` }}>
@@ -328,73 +424,6 @@ function PieceEditor({ piece, pieces, height, onChange, onRename, onReletter, on
               </button>
             ))}
           </div>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={royal}
-              onChange={() =>
-                setBody(royal ? piece.body.filter((s) => s.kind !== "royal") : [...piece.body, { kind: "royal" }])
-              }
-            />
-            Royal: can be put in check, like a king
-          </label>
-          {others.length > 0 && (
-            <div className="promote-edit">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={!!promote}
-                  onChange={() =>
-                    setBody(
-                      promote
-                        ? piece.body.filter((s) => s.kind !== "promote")
-                        : [...piece.body, { kind: "promote", rank: height, to: [others.find((p) => !p.body.some((s) => s.kind === "royal"))?.name ?? others[0].name] }],
-                    )
-                  }
-                />
-                Promotes on rank
-                {promote && (
-                  <input
-                    type="number"
-                    className="small-number"
-                    min={1}
-                    max={height}
-                    value={promote.rank}
-                    onChange={(e) => {
-                      const rank = Math.max(1, Math.min(height, Number(e.target.value) || 1));
-                      setBody(piece.body.map((s) => (s === promote ? { ...promote, rank } : s)));
-                    }}
-                  />
-                )}
-              </label>
-              {promote && (
-                <div className="chips" aria-label="Promotes to">
-                  {others.map((p) => {
-                    const on = promote.to.includes(p.name);
-                    return (
-                      <button
-                        key={p.name}
-                        className={`chip${on ? " on" : ""}`}
-                        aria-pressed={on}
-                        disabled={on && promote.to.length === 1}
-                        onClick={() =>
-                          setBody(
-                            piece.body.map((s) =>
-                              s === promote
-                                ? { ...promote, to: on ? promote.to.filter((n) => n !== p.name) : [...promote.to, p.name] }
-                                : s,
-                            ),
-                          )
-                        }
-                      >
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
       <pre className="piece-code" aria-label="This piece in the rules file">
@@ -422,7 +451,13 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
   const [brush, setBrush] = useState<Brush>("move");
   // A piece being carried: what it is, the square it came from (null from the palette),
   // and where the pointer is.
-  const [carry, setCarry] = useState<{ piece: string; from: number | null; x: number; y: number; moved: boolean } | null>(null);
+  const [carry, setCarry] = useState<{
+    piece: string;
+    from: number | null;
+    x: number;
+    y: number;
+    moved: boolean;
+  } | null>(null);
   // A stroke of painting with a brush: what it puts down, and the squares done so far.
   const stroke = useRef<{ put: Cell; done: Set<number> } | null>(null);
   const latest = useRef({ items, cells });
@@ -430,7 +465,9 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
 
   const reaching = items.find((x) => x.kind === "winReaching");
   const goals = new Set(
-    reaching?.kind === "winReaching" ? reaching.squares.map((s) => squareIndex(s, width)).filter((i) => i !== null) : [],
+    reaching?.kind === "winReaching"
+      ? reaching.squares.map((s) => squareIndex(s, width)).filter((i) => i !== null)
+      : [],
   );
 
   const squareAt = (x: number, y: number): number | null => {
@@ -538,7 +575,10 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
   const rows = Array.from({ length: height }, (_, i) => height - 1 - i);
   return (
     <div className="setup">
-      <div className="setup-board" style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, aspectRatio: `${width} / ${height}` }}>
+      <div
+        className="setup-board"
+        style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, aspectRatio: `${width} / ${height}` }}
+      >
         {rows.map((rank) =>
           Array.from({ length: width }, (_, file) => {
             const sq = rank * width + file;
@@ -553,9 +593,7 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
                 onPointerDown={(e) => down(e, sq)}
                 title={squareName(sq, width)}
               >
-                {piece && !lifted && (
-                  <Glyph piece={piece} side={c === c.toUpperCase() ? "white" : "black"} />
-                )}
+                {piece && !lifted && <Glyph piece={piece} side={c === c.toUpperCase() ? "white" : "black"} />}
               </div>
             );
           }),
@@ -569,20 +607,42 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
         ) : (
           <>
             <div className="seg">
-              <button aria-pressed={brush === "move"} className={brush === "move" ? "on" : ""} onClick={() => setBrush("move")}>
+              <button
+                aria-pressed={brush === "move"}
+                className={brush === "move" ? "on" : ""}
+                onClick={() => setBrush("move")}
+              >
                 Move
               </button>
-              <button aria-pressed={brush === "erase"} className={brush === "erase" ? "on" : ""} onClick={() => setBrush("erase")}>
+              <button
+                aria-pressed={brush === "erase"}
+                className={brush === "erase" ? "on" : ""}
+                onClick={() => setBrush("erase")}
+              >
                 Erase
               </button>
             </div>
-            <div className="palette" aria-label="White pieces">{palette("white")}</div>
-            <div className="palette" aria-label="Black pieces">{palette("black")}</div>
+            <div className="palette" aria-label="White pieces">
+              {palette("white")}
+            </div>
+            <div className="palette" aria-label="Black pieces">
+              {palette("black")}
+            </div>
             <div className="row tight">
               <button className="quiet" onClick={mirror} title="Copy White's pieces to Black's side, mirrored">
                 Copy White to Black
               </button>
-              <button className="quiet" onClick={() => onChange(withSetup(items, cells.map(() => null)))}>
+              <button
+                className="quiet"
+                onClick={() =>
+                  onChange(
+                    withSetup(
+                      items,
+                      cells.map(() => null),
+                    ),
+                  )
+                }
+              >
                 Clear
               </button>
             </div>
@@ -592,7 +652,12 @@ function SetupBoard({ items, pieces, pickingGoals, onChange, onDoneGoals }: Setu
       {carry?.moved && (
         <div className="ghost" style={{ left: carry.x, top: carry.y, width: 44, height: 44 }} aria-hidden>
           <Glyph
-            piece={pieces.find((p) => p.symbol.toUpperCase() === carry.piece.toUpperCase()) ?? { name: "", symbol: carry.piece }}
+            piece={
+              pieces.find((p) => p.symbol.toUpperCase() === carry.piece.toUpperCase()) ?? {
+                name: "",
+                symbol: carry.piece,
+              }
+            }
             side={carry.piece === carry.piece.toUpperCase() ? "white" : "black"}
           />
         </div>
@@ -620,7 +685,8 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
     items.find((x): x is Extract<Item, { kind: K }> => x.kind === kind && test(x as Extract<Item, { kind: K }>));
   const toggleItem = (existing: Item | undefined, make: () => Item) =>
     onChange(existing ? items.filter((x) => x !== existing) : insert(items, make()));
-  const edit = <T extends Item>(item: T, change: Partial<T>) => onChange(items.map((x) => (x === item ? { ...item, ...change } : x)));
+  const edit = <T extends Item>(item: T, change: Partial<T>) =>
+    onChange(items.map((x) => (x === item ? { ...item, ...change } : x)));
 
   const enPassant = find("rule", (x) => x.rule === "en-passant");
   const forced = find("rule", (x) => x.rule === "forced-captures");
@@ -660,7 +726,10 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
         <Switch on={!!forced} onChange={() => toggleItem(forced, () => ({ kind: "rule", rule: "forced-captures" }))}>
           Forced captures: if you can capture, you must
         </Switch>
-        <Switch on={!!explosions} onChange={() => toggleItem(explosions, () => ({ kind: "explosions", radius: 1, spare: [] }))}>
+        <Switch
+          on={!!explosions}
+          onChange={() => toggleItem(explosions, () => ({ kind: "explosions", radius: 1, spare: [] }))}
+        >
           Explosions: every capture blows up the pieces around it
         </Switch>
         {explosions && (
@@ -686,7 +755,9 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
                     className={`chip${on ? " on" : ""}`}
                     aria-pressed={on}
                     onClick={() =>
-                      edit(explosions, { spare: on ? explosions.spare.filter((n) => n !== p.name) : [...explosions.spare, p.name] })
+                      edit(explosions, {
+                        spare: on ? explosions.spare.filter((n) => n !== p.name) : [...explosions.spare, p.name],
+                      })
                     }
                   >
                     {p.name}
@@ -706,7 +777,11 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
               } else onChange(savedCastles.current.reduce(insert, items));
             }}
           >
-            Castling ({(castles.length ? castles : savedCastles.current).map((c) => (c.kind === "castle" ? c.name : "")).join(" and ")})
+            Castling (
+            {(castles.length ? castles : savedCastles.current)
+              .map((c) => (c.kind === "castle" ? c.name : ""))
+              .join(" and ")}
+            )
           </Switch>
         )}
       </div>
@@ -716,7 +791,10 @@ function Rules({ items, pieces, width, height, pickingGoals, onPickGoals, onChan
         <Switch on={!!checkmate} onChange={() => toggleItem(checkmate, () => ({ kind: "win", by: "checkmate" }))}>
           Checkmate the royal piece
         </Switch>
-        <Switch on={!!capturing} onChange={() => toggleItem(capturing, () => ({ kind: "winCapturing", piece: royal.name }))}>
+        <Switch
+          on={!!capturing}
+          onChange={() => toggleItem(capturing, () => ({ kind: "winCapturing", piece: royal.name }))}
+        >
           Capture the {capturing ? pick(capturing.piece, (piece) => edit(capturing, { piece })) : "…"}
         </Switch>
         <Switch

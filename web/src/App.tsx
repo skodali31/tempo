@@ -1,6 +1,6 @@
 import { Library } from "./Library";
 import { useEffect, useRef, useState } from "react";
-import { Board, type Ending } from "./Board";
+import { Board, type Ending, type Premove } from "./Board";
 import Builder from "./Builder";
 import { Editor, type EditorHandle } from "./Editor";
 import { LEVELS, think } from "./engine";
@@ -11,7 +11,7 @@ import { forcedNote } from "./forced";
 import { Material } from "./Material";
 import type { Item } from "./outline";
 import { shareLink, unpackRules } from "./share";
-import { compile, outlineOf, stateOf, type Game, type Problem, type State } from "./tempo";
+import { compile, outlineOf, squareName, stateOf, type Game, type Problem, type State } from "./tempo";
 
 const REPO = "https://github.com/skodali31/tempo";
 
@@ -28,7 +28,11 @@ function endingOf(outcome: NonNullable<State["outcome"]>, computer: Side | null)
     return { title: reason === "stalemate" ? "Stalemate" : "Draw", detail: sentence(why), loser: null };
   }
   const loser = winner === "white" ? "black" : "white";
-  const wins = computer ? (winner === computer ? "The computer wins" : "You win") : `${winner === "white" ? "White" : "Black"} wins`;
+  const wins = computer
+    ? winner === computer
+      ? "The computer wins"
+      : "You win"
+    : `${winner === "white" ? "White" : "Black"} wins`;
   if (reason === "checkmate") return { title: "Checkmate", detail: `${wins}.`, loser };
   const how = text.replace(/^(White|Black) wins /, "");
   return { title: computer ? (winner === computer ? "You lose" : "You win") : wins, detail: sentence(how), loser };
@@ -75,6 +79,10 @@ export function App() {
   const [state, setState] = useState<State | null>(null);
   // How long the last compile took; null until the first one.
   const [ms, setMs] = useState<number | null>(null);
+  const [hideMoves, setHideMoves] = useState(false);
+  const [hideEditor, setHideEditor] = useState(false);
+  const [premove, setPremove] = useState<Premove | null>(null);
+  const [review, setReview] = useState<State | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [perft, setPerft] = useState<string | null>(null);
   const game = useRef<Game | null>(null);
@@ -103,10 +111,13 @@ export function App() {
   // Recompile shortly after each edit. The moves played so far are replayed on the new
   // game for as long as they're still legal, so a rule can be changed mid-game.
   useEffect(() => {
+    setPremove(null);
     const timer = setTimeout(() => {
+      setReview(null);
       save(source);
       // A share link left in the address bar no longer matches once the rules change.
-      if (location.hash.startsWith("#rules=")) window.history.replaceState(null, "", location.pathname + location.search);
+      if (location.hash.startsWith("#rules="))
+        window.history.replaceState(null, "", location.pathname + location.search);
       const result = compile(source);
       setMs(result.ms);
       if (!result.ok) {
@@ -173,28 +184,31 @@ export function App() {
     return () => clearTimeout(timer);
   }, [shareNote]);
 
-  const update = () => {
+  const update = (afterComputer = false) => {
+    if (!afterComputer) setPremove(null);
+    setReview(null);
     if (game.current) setState(stateOf(game.current));
     setPerft(null);
     setBeat((b) => b + 1);
   };
 
-  const computerTurn = !!state && !state.outcome && !problems.length && computer === state.turn;
+  const computerTurn =
+    !review && compiled.current === source && !!state && !state.outcome && !problems.length && computer === state.turn;
 
-  // When it's the computer's turn, it picks a move after a short pause, so the board
-  // shows your move before the search starts. If anything changes while it thinks (a
+  // Leave time to queue a premove. If anything changes while it thinks (a
   // take-back, an edit to the rules), its answer is thrown away.
   useEffect(() => {
     if (!computerTurn || !state) return;
     let cancelled = false;
+    const reply = think(compiled.current, state.history, level);
     const timer = setTimeout(async () => {
-      const m = await think(compiled.current, state.history, level);
+      const m = await reply;
       const g = game.current;
       if (cancelled || !m || !g) return;
       if (stateOf(g).history.length !== state.history.length) return;
       g.play(m);
-      update();
-    }, 250);
+      update(true);
+    }, 1200);
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -211,6 +225,7 @@ export function App() {
   };
 
   const chooseOpponent = (value: string) => {
+    setPremove(null);
     const side = value === "white" || value === "black" ? value : null;
     setComputer(side);
     // You play from the bottom of the board.
@@ -230,6 +245,31 @@ export function App() {
     setPerft(lines.join("\n"));
   };
 
+  // Review on an independent engine so dragging the timeline never changes a game.
+  const seek = (ply: number) => {
+    setPremove(null);
+    if (!state || ply === state.history.length) {
+      setReview(null);
+      return;
+    }
+    const result = compile(compiled.current);
+    if (!result.ok) return;
+    try {
+      for (const move of state.history.slice(0, ply)) result.game.play(move);
+      setReview(stateOf(result.game));
+    } finally {
+      result.game.free();
+    }
+  };
+  const shown = review ?? state;
+  const ply = shown?.history.length ?? 0;
+  const activeMove = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const button = activeMove.current;
+    const list = button?.closest("ol");
+    if (button && list) list.scrollTop = button.offsetTop - list.clientHeight / 2;
+  }, [ply, hideMoves]);
+
   const stale = problems.length > 0;
   // The player at the top of the board, and at the bottom, with what to call them.
   const top: Side = flipped ? "white" : "black";
@@ -238,15 +278,20 @@ export function App() {
     computer ? (side === computer ? "Computer" : "You") : side === "white" ? "White" : "Black";
   // A line under the board when the rules leave the player to move only a few moves.
   const mover = state && who(state.turn);
-  const note = state && !stale && hints ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
+  const note =
+    !review && state && !stale && hints ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
   const ending = state?.outcome ? endingOf(state.outcome, computer) : null;
-  const status = !state
-    ? ""
-    : state.outcome
-      ? state.outcome.text
-      : computerTurn
-        ? `The computer is thinking${state.check ? " (in check)" : ""}…`
-        : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
+  const status = review
+    ? ply
+      ? "Reviewing move " + ply
+      : "Starting position"
+    : !state
+      ? ""
+      : state.outcome
+        ? state.outcome.text
+        : computerTurn
+          ? `The computer is thinking${state.check ? " (in check)" : ""}…`
+          : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
 
   const loadGame = (name: string) => {
     const ex = EXAMPLES.find((x) => x.name === name);
@@ -254,6 +299,8 @@ export function App() {
   };
 
   const openRules = (text: string) => {
+    setPremove(null);
+    setReview(null);
     if (text === source) {
       game.current?.reset();
       update();
@@ -273,36 +320,68 @@ export function App() {
       </a>
       <header className="top">
         <div className="top-inner">
-        <a className="brand" href={REPO} aria-label="Tempo on GitHub">
-          <Logo beat={beat} />
-          <span className="wordmark">tempo</span>
-        </a>
-        <Library source={source} onOpen={openRules} notify={setShareNote}
-          onRename={text => {
-            setSource(text);
-            if (builder) openBuilder(text);
-          }} />
-        <nav>
+          <a className="brand" href={REPO} aria-label="Tempo on GitHub">
+            <Logo beat={beat} />
+            <span className="wordmark">tempo</span>
+          </a>
           <label className="start-from">
             <span className="start-label">Start from</span>
-            <select aria-label="Start from" value={EXAMPLES.find(ex => ex.source === source)?.name ?? ""} onChange={(e) => loadGame(e.target.value)}>
+            <select
+              aria-label="Start from"
+              value={EXAMPLES.find((ex) => ex.source === source)?.name ?? ""}
+              onChange={(e) => loadGame(e.target.value)}
+            >
               <option value="">Examples…</option>
               {EXAMPLES.map((ex) => (
                 <option key={ex.name}>{ex.name}</option>
               ))}
             </select>
           </label>
-          <Install onNote={setShareNote} />
-          <button className="btn prominent" onClick={share} title="Copy a link that opens these rules">
-            Share
-          </button>
-          <a className="wide-only" href={`${REPO}/blob/main/docs/language.md`}>
-            Guide
-          </a>
-          <a className="wide-only" href={REPO}>
-            GitHub
-          </a>
-        </nav>
+          <div className="panel-switches">
+            <button
+              title="Move panel"
+              aria-label="Move panel"
+              aria-expanded={!hideMoves}
+              onClick={() => setHideMoves(!hideMoves)}
+            >
+              <svg viewBox="0 0 24 20">
+                <rect x="1" y="1" width="22" height="18" rx="3" />
+                <path d="M8 1v18" />
+              </svg>
+            </button>
+            <button
+              title="Rules panel"
+              aria-label="Rules panel"
+              aria-expanded={!hideEditor}
+              onClick={() => setHideEditor(!hideEditor)}
+            >
+              <svg viewBox="0 0 24 20">
+                <rect x="1" y="1" width="22" height="18" rx="3" />
+                <path d="M16 1v18" />
+              </svg>
+            </button>
+          </div>
+          <Library
+            source={source}
+            onOpen={openRules}
+            notify={setShareNote}
+            onRename={(text) => {
+              setSource(text);
+              if (builder) openBuilder(text);
+            }}
+          />
+          <nav>
+            <Install onNote={setShareNote} />
+            <button className="btn prominent" onClick={share} title="Copy a link that opens these rules">
+              Share
+            </button>
+            <a className="wide-only" href={`${REPO}/blob/main/docs/language.md`}>
+              Guide
+            </a>
+            <a className="wide-only" href={REPO}>
+              GitHub
+            </a>
+          </nav>
         </div>
       </header>
       {/* Notes float over the page rather than pushing it down. The region is always
@@ -320,7 +399,7 @@ export function App() {
         )}
       </div>
 
-      <main className={builder ? "with-builder" : undefined}>
+      <main className={`${hideMoves ? "no-moves" : ""} ${hideEditor ? "no-editor" : ""}`}>
         <section className="card left">
           <div className="tabs">
             <div className="segmented" role="tablist" aria-label="How to edit the rules">
@@ -347,86 +426,48 @@ export function App() {
             <Editor ref={editor} value={source} problems={problems} onChange={setSource} />
           )}
           <div className={`problems${stale ? " has" : ""}`} aria-live="polite">
-            {stale ? (
-              problems.map((p, i) => (
-                <button key={i} className="problem" onClick={() => editor.current?.goTo(p.line, p.col)}>
-                  {builder ? <span>{p.message}{p.help ? `. ${p.help[0].toUpperCase()}${p.help.slice(1)}.` : ""}</span> : <pre>{p.rendered}</pre>}
-                </button>
-              ))
-            ) : (
-              ms !== null && (
-                <p className="ok">
-                  <span className="dot" /> Rules compiled in {ms < 1 ? "under 1" : ms.toFixed(0)} ms.{" "}
-                  {builder ? "Change anything and the board follows." : "Edit them and the board follows."}
-                </p>
-              )
-            )}
+            {stale
+              ? problems.map((p, i) => (
+                  <button key={i} className="problem" onClick={() => editor.current?.goTo(p.line, p.col)}>
+                    {builder ? (
+                      <span>
+                        {p.message}
+                        {p.help ? `. ${p.help[0].toUpperCase()}${p.help.slice(1)}.` : ""}
+                      </span>
+                    ) : (
+                      <pre>{p.rendered}</pre>
+                    )}
+                  </button>
+                ))
+              : ms !== null && (
+                  <p className="ok">
+                    <span className="dot" /> Rules compiled in {ms < 1 ? "under 1" : ms.toFixed(0)} ms.{" "}
+                    {builder ? "Change anything and the board follows." : "Edit them and the board follows."}
+                  </p>
+                )}
           </div>
         </section>
 
         <div className="card right">
-          {state && (
+          {state && shown && (
             <>
-              <section id="board-card" tabIndex={-1} aria-label="The board">
+              <aside className="moves-panel">
                 <div className="title">
                   <h2>{state.name}</h2>
                   <p className={`status${state.outcome ? " over" : ""}`}>
-                    {!state.outcome && <span className={`turn ${state.turn}`} />}
+                    {!shown.outcome && <span className={`turn ${shown.turn}`} />}
                     {status}
                   </p>
                 </div>
-                <Material state={state} side={top} label={who(top)} />
-                <Board
-                  key={state.history.length + state.name}
-                  state={state}
-                  flipped={flipped}
-                  stale={stale}
-                  waiting={computerTurn}
-                  forced={hints && state.forced.length > 0}
-                  ending={ending}
-                  onPlayAgain={() => {
-                    game.current?.reset();
-                    update();
-                  }}
-                  onMove={(m) => {
-                    game.current?.play(m);
-                    update();
-                  }}
-                />
-                <Material state={state} side={bottom} label={who(bottom)} />
-                {note && (
-                  <p className="forced-note" role="status">
-                    {note}
-                  </p>
-                )}
-                {stale && <p className="note">Fix the mistakes to update the board.</p>}
-              </section>
-              <div className="transport">
-                <div className="controls">
-                  <button disabled={stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)} onClick={takeBack}>
-                    Take back
-                  </button>
-                  <button
-                    disabled={stale || state.history.length === 0}
-                    onClick={() => {
-                      game.current?.reset();
-                      update();
-                    }}
-                  >
-                    Start over
-                  </button>
-                  <button onClick={() => setFlipped(!flipped)}>Flip board</button>
-                  <button disabled={stale} onClick={countMoves} title="Count every sequence of moves a few turns deep (perft)">
-                    Count moves
-                  </button>
-                </div>
                 <div className="settings" role="group" aria-label="Game settings">
                   <label className="setting">
-                    <span>Play</span>
+                    <span>Opponent</span>
                     <select value={computer ?? "none"} onChange={(e) => chooseOpponent(e.target.value)}>
-                      <option value="none">with a friend</option>
-                      <option value="black">White vs. computer</option>
-                      <option value="white">Black vs. computer</option>
+                      <option value="none">With a friend</option>
+                      <optgroup label="Against computer">
+                        <option value="black">CPU · You play White</option>
+                        <option value="white">CPU · You play Black</option>
+                      </optgroup>
                     </select>
                   </label>
                   {computer && (
@@ -435,17 +476,17 @@ export function App() {
                       <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
                         {LEVELS.map((l, i) => (
                           <option key={l.name} value={i}>
-                            {l.name}
+                            {l.name} · {l.difficulty}
                           </option>
                         ))}
                       </select>
                     </label>
                   )}
                   <div className="setting">
-                    <label htmlFor="hints-switch">Point out forced moves</label>
+                    <label htmlFor="hints-switch">Forced move hints</label>
                     <button
                       id="hints-switch"
-                      className="switch small"
+                      className="switch"
                       role="switch"
                       aria-checked={hints}
                       onClick={() => {
@@ -457,19 +498,155 @@ export function App() {
                     </button>
                   </div>
                 </div>
-                {perft && (
-                  <pre className="perft" aria-label="Move sequences by depth">
-                    {perft}
-                  </pre>
+                <h3>Move history</h3>
+                {state.history.length === 0 && <p className="hint">Play a move to begin.</p>}
+                <ol className="history" aria-label="Moves played">
+                  {state.history.map((move, i) => (
+                    <li key={i}>
+                      <button
+                        ref={ply === i + 1 ? activeMove : null}
+                        aria-current={ply === i + 1}
+                        onClick={() => seek(i + 1)}
+                      >
+                        {move}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </aside>
+              <section id="board-card" tabIndex={-1} aria-label="The board">
+                <p className="compact-status">{status}</p>
+                <Material state={shown} side={top} label={who(top)} />
+                <Board
+                  key={JSON.stringify([shown.history.length, shown.name, !!review, computer])}
+                  state={shown}
+                  rules={compiled.current}
+                  flipped={flipped}
+                  stale={stale}
+                  waiting={computerTurn || !!review}
+                  premove={premove}
+                  onPremove={computerTurn ? setPremove : undefined}
+                  clearPremove={() => setPremove(null)}
+                  forced={hints && state.forced.length > 0}
+                  ending={review ? null : ending}
+                  onPlayAgain={() => {
+                    game.current?.reset();
+                    update();
+                  }}
+                  onMove={(m) => {
+                    game.current?.play(m);
+                    update();
+                  }}
+                />
+                <Material state={shown} side={bottom} label={who(bottom)} />
+                {computerTurn && (
+                  <div className="queue" role="status">
+                    {premove ? (
+                      <>
+                        Premove {squareName(premove.from, state.width)} → {squareName(premove.to, state.width)}
+                        <button className="btn" onClick={() => setPremove(null)}>
+                          Cancel premove
+                        </button>
+                      </>
+                    ) : (
+                      "Move one of your pieces to queue a premove."
+                    )}
+                  </div>
                 )}
-                {state.history.length > 0 && (
-                  <ol className="history" aria-label="Moves played">
-                    {state.history.map((m, i) => (
-                      <li key={i}>{m}</li>
-                    ))}
-                  </ol>
+                {note && (
+                  <p className="forced-note" role="status">
+                    {note}
+                  </p>
                 )}
-              </div>
+                {stale && <p className="note">Fix the mistakes to update the board.</p>}
+                <div className="transport">
+                  <div className="timeline">
+                    <button
+                      className="step-move"
+                      disabled={!ply}
+                      onClick={() => seek(ply - 1)}
+                      aria-label="Previous move"
+                      title="Previous move"
+                    >
+                      ‹
+                    </button>
+                    <input
+                      type="range"
+                      min="0"
+                      max={state.history.length || 1}
+                      value={ply}
+                      aria-label="Review moves"
+                      disabled={!state.history.length}
+                      onChange={(e) => seek(e.target.valueAsNumber)}
+                    />
+                    <button
+                      className="step-move"
+                      disabled={!review}
+                      onClick={() => seek(ply + 1)}
+                      aria-label="Next move"
+                      title="Next move"
+                    >
+                      ›
+                    </button>
+                  </div>
+                  {review && (
+                    <div className="review-status">
+                      <span>
+                        {ply} / {state.history.length}
+                      </span>
+                      <button className="btn" onClick={() => setReview(null)}>
+                        Back to game
+                      </button>
+                    </div>
+                  )}
+                  <div className="controls">
+                    <button
+                      disabled={
+                        !!review || stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)
+                      }
+                      onClick={takeBack}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <path d="M9 5L3 11l6 6M4 11h11a6 6 0 0 1 6 6v2" />
+                      </svg>{" "}
+                      Take back
+                    </button>
+                    <button
+                      disabled={!!review || stale || state.history.length === 0}
+                      onClick={() => {
+                        game.current?.reset();
+                        update();
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7" />
+                      </svg>{" "}
+                      Start over
+                    </button>
+                    <button onClick={() => setFlipped(!flipped)}>
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <path d="M3 7h18l-4-4M21 17H3l4 4" />
+                      </svg>{" "}
+                      Flip board
+                    </button>
+                    <button
+                      disabled={!!review || stale}
+                      onClick={countMoves}
+                      title="Count every sequence of moves a few turns deep (perft)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <path d="M5 8h15M4 16h15M10 3L7 21M17 3l-3 18" />
+                      </svg>{" "}
+                      Count moves
+                    </button>
+                  </div>
+                  {perft && !review && (
+                    <pre className="perft" aria-label="Move sequences by depth">
+                      {perft}
+                    </pre>
+                  )}
+                </div>
+              </section>
             </>
           )}
         </div>

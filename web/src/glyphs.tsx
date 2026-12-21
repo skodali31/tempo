@@ -1,4 +1,8 @@
-import { Facet } from "./Facet";
+const pieces = import.meta.glob<string>("./pieces/*.png", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
 // How pieces are drawn. Chess symbols get chess glyphs (with U+FE0E so they never turn
 // into emoji). A few invented pieces, known by name, get pictures drawn here. Any other
 // piece shows its letter on a token.
@@ -63,11 +67,15 @@ const PICTURES: Record<string, { body: string[]; lines?: string[]; dots?: [numbe
   },
   // A tower with a key on it: it keeps the gate.
   warden: {
-    body: [
-      BASE,
-      "M12 36v-3l2.5-2.5V17L12 14.5V8h4.5v3.5h3V8h6v3.5h3V8H33v6.5L30.5 17v13.5L33 33v3z",
+    body: [BASE, "M12 36v-3l2.5-2.5V17L12 14.5V8h4.5v3.5h3V8h6v3.5h3V8H33v6.5L30.5 17v13.5L33 33v3z"],
+    lines: [
+      "M22.5 22.5V31",
+      "M22.5 27.5h2.8",
+      "M22.5 30.5h2.8",
+      "M22.5 22.5a2.8 2.8 0 1 1 .01 0z",
+      "M14.5 17h16",
+      "M14.5 30.5h16",
     ],
-    lines: ["M22.5 22.5V31", "M22.5 27.5h2.8", "M22.5 30.5h2.8", "M22.5 22.5a2.8 2.8 0 1 1 .01 0z", "M14.5 17h16", "M14.5 30.5h16"],
   },
 };
 
@@ -104,8 +112,21 @@ function face(piece: Shown): ReactNode {
  * A piece as it's drawn: `className` is "piece" on the board or "mini-glyph" in lists,
  * and `side` colours it (lists leave it out and use the text colour).
  */
-export function Glyph({ piece, side, className = "piece" }: { piece: Shown; side?: "white" | "black"; className?: string }) {
+export function Glyph({
+  piece,
+  side,
+  className = "piece",
+}: {
+  piece: Shown;
+  side?: "white" | "black";
+  className?: string;
+}) {
   const kind = kindOf(piece);
   const classes = [className, side, kind !== "glyph" ? kind : "facet"].filter(Boolean).join(" ");
-  return <span className={classes}>{kind === "glyph" && side ? <Facet symbol={piece.symbol} side={side} /> : face(piece)}</span>;
+  const image = pieces[`./pieces/${side === "black" ? "b" : "w"}${piece.symbol.toUpperCase()}.png`];
+  return (
+    <span className={classes}>
+      {kind === "glyph" && image ? <img src={image} alt="" draggable={false} /> : face(piece)}
+    </span>
+  );
 }

@@ -11,8 +11,14 @@ import {
 import { Glyph } from "./glyphs";
 import { squareName, type Move, type State } from "./tempo";
 
+export type Premove = Pick<Move, "from" | "to">;
+
 interface Props {
+  premove: Premove | null;
+  onPremove?: (move: Premove | null) => void;
+  clearPremove: () => void;
   state: State;
+  rules: string;
   flipped: boolean;
   /** Greyed out while the rules file has errors. */
   stale: boolean;
@@ -39,7 +45,41 @@ export interface Ending {
 let shownMoves = -1;
 let dropped = false;
 
-export function Board({ state, flipped, stale, waiting = false, forced = false, onMove, ending, onPlayAgain }: Props) {
+export function Board({
+  state,
+  premove,
+  onPremove,
+  clearPremove,
+  rules,
+  flipped,
+  stale,
+  waiting = false,
+  forced = false,
+  onMove,
+  ending,
+  onPlayAgain,
+}: Props) {
+  const grid = useRef<HTMLDivElement>(null);
+  const previousRules = useRef(rules);
+  useEffect(() => {
+    const before = previousRules.current;
+    previousRules.current = rules;
+    if (rules === before || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const definitions = (text: string) =>
+      new Map(Array.from(text.matchAll(/^[ \t]*piece\s+([\w-]+)\s+[^{}]+\{[^}]*\}/gm), (m) => [m[1], m[0]]));
+    const old = definitions(before);
+    const current = definitions(rules);
+    state.board.forEach((cell, index) => {
+      if (!cell) return;
+      const name = state.pieces[cell.piece].name;
+      if (old.get(name) !== current.get(name)) {
+        grid.current
+          ?.querySelector(`[data-sq="${index}"] .piece`)
+          ?.animate([{ offset: 0.45, filter: "brightness(1.6) drop-shadow(0 0 6px #7ef4ea)" }], 440);
+      }
+    });
+  }, [rules, state]);
+
   const [selected, setSelected] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<Move[] | null>(null);
   // A piece being dragged: its square, where the pointer is, the square under the
@@ -57,7 +97,39 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
   // Set when a pointer action has already handled the click that follows it.
   const skipClick = useRef(false);
   const { width, height, board, pieces, moves, last, turn } = state;
-  const live = !stale && !waiting && !state.outcome;
+  const live = !stale && !waiting && !state.outcome && !premove;
+  const queueing = !!onPremove && !stale && !state.outcome;
+  const own = (sq: number) => !!board[sq] && board[sq]?.side !== turn;
+
+  // Only the resulting position knows whether the queued move is legal, including
+  // checks, forced captures, promotions and user-defined pieces.
+  useEffect(() => {
+    if (!premove || waiting || stale) return;
+    const legal = moves.filter((m) => m.from === premove.from && m.to === premove.to);
+    if (state.outcome || !legal.length) {
+      clearPremove();
+      return;
+    }
+    if (legal.length > 1) {
+      setChoosing(legal);
+      clearPremove();
+      return;
+    }
+    const timer = setTimeout(() => onMove(legal[0].name), 180);
+    return () => clearTimeout(timer);
+  }, [premove, waiting, stale, moves, state.outcome, clearPremove, onMove]);
+
+  useEffect(() => {
+    if (!queueing && !premove) return;
+    const escape = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setSelected(null);
+      setDrag(null);
+      clearPremove();
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [queueing, premove, clearPremove]);
 
   // A move just made by a click, or by the computer, slides its piece from where it was.
   // A dragged piece is already where it lands, and taking back or starting over doesn't
@@ -72,10 +144,16 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
   const from = (sq: number) => moves.filter((m) => m.from === sq);
   // Shown until a piece is picked up, so the hint never hides the moves of a chosen piece.
   const hint = forced && live && selected === null && !drag?.moved;
-  const targets = selected === null ? [] : from(selected);
+  const targets = !live || selected === null ? [] : from(selected);
 
   const click = (sq: number) => {
     setChoosing(null);
+    if (queueing) {
+      if (selected !== null && !own(sq)) onPremove({ from: selected, to: sq });
+      else onPremove(null);
+      setSelected(own(sq) && selected !== sq ? sq : null);
+      return;
+    }
     if (!live) return;
     const here = targets.filter((m) => m.to === sq);
     if (here.length === 1) {
@@ -109,7 +187,11 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
 
   const pointerDown = (e: PointerEvent<HTMLButtonElement>, sq: number) => {
     skipClick.current = false;
-    if (!live || e.button !== 0 || from(sq).length === 0) return;
+    if (e.button !== 0) return;
+    if (queueing) {
+      if (!own(sq)) return;
+      onPremove(null);
+    } else if (!live || from(sq).length === 0) return;
     try {
       // Keeps the moves and the release coming here even when the pointer leaves.
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -139,7 +221,10 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
     // A drag ends here; dropped anywhere but a legal square, the piece goes back.
     skipClick.current = true;
     const to = squareAt(e.clientX, e.clientY);
-    if (to !== null && to !== drag.sq) moveTo(drag.sq, to);
+    if (queueing) {
+      if (to !== null && !own(to)) onPremove({ from: drag.sq, to });
+      setSelected(null);
+    } else if (live && to !== null && to !== drag.sq) moveTo(drag.sq, to);
   };
 
   const cancelPromotion = () => {
@@ -148,9 +233,7 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
   };
 
   // A royal piece in check is marked.
-  const checked =
-    state.check &&
-    board.findIndex((c) => c && c.side === turn && pieces[c.piece].royal);
+  const checked = state.check && board.findIndex((c) => c && c.side === turn && pieces[c.piece].royal);
 
   const rows = Array.from({ length: height }, (_, i) => (flipped ? i : height - 1 - i));
   const cols = Array.from({ length: width }, (_, i) => (flipped ? width - 1 - i : i));
@@ -167,6 +250,7 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
       <div
         className={`board${drag?.moved ? " dragging" : ""}`}
         style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, aspectRatio: `${width} / ${height}` }}
+        ref={grid}
         role="grid"
         aria-label={`${state.name} board`}
       >
@@ -179,6 +263,8 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
               "sq",
               (rank + file) % 2 === 0 ? "dark" : "light",
               sq === selected && "selected",
+              (premove?.from === sq || premove?.to === sq) && "queued",
+              queueing && own(sq) && "movable",
               last && (sq === last.from || sq === last.to) && "last",
               sq === checked && "checked",
               slide && sq === last!.to && "arrived",
@@ -193,9 +279,10 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
               .filter(Boolean)
               .join(" ");
             // A single wave across the two axes of the landing square.
-            const distance = pulse && last
-              ? Math.abs(file - last.to % width) + Math.abs(rank - Math.floor(last.to / width))
-              : Infinity;
+            const distance =
+              pulse && last
+                ? Math.abs(file - (last.to % width)) + Math.abs(rank - Math.floor(last.to / width))
+                : Infinity;
             const piece = cell && pieces[cell.piece];
             return (
               <button
@@ -211,17 +298,19 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
                 onPointerMove={pointerMove}
                 onPointerUp={pointerUp}
                 onPointerCancel={() => setDrag(null)}
-                aria-label={
-                  squareName(sq, width) + (piece ? `, ${cell.side} ${piece.name}` : "")
-                }
+                aria-label={squareName(sq, width) + (piece ? `, ${cell.side} ${piece.name}` : "")}
               >
-                {distance < 4 && <span aria-hidden className="impact"
-                  style={{ animationDelay: ((slides ? 140 : 0) + distance * 48) + "ms", opacity: 1 / (distance + 1) }} />}
+                {target && <span className="glass" aria-hidden />}
+                {distance < 4 && (
+                  <span
+                    aria-hidden
+                    className="impact"
+                    style={{ animationDelay: (slides ? 140 : 0) + distance * 48 + "ms", opacity: 1 / (distance + 1) }}
+                  />
+                )}
                 {piece && <Glyph piece={piece} side={cell.side} />}
                 {file === cols[0] && <span className="coord rank">{rank + 1}</span>}
-                {rank === rows[height - 1] && (
-                  <span className="coord file">{String.fromCharCode(97 + file)}</span>
-                )}
+                {rank === rows[height - 1] && <span className="coord file">{String.fromCharCode(97 + file)}</span>}
               </button>
             );
           }),
@@ -289,7 +378,8 @@ function Promotion({
       onCancel();
       return;
     }
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
     const tiles = [...(card.current?.querySelectorAll<HTMLButtonElement>(".promote-tile") ?? [])];
