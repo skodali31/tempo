@@ -5,8 +5,7 @@ build them by clicking, and Tempo turns them into a program that knows every leg
 
 **[Try it in your browser](https://skodali31.github.io/tempo/)**
 
-[![The Tempo playground: the rules of Hillside Scramble on the left, and a game in
-progress on the right, where Black must capture](docs/images/playground.png)](https://skodali31.github.io/tempo/)
+[![King of the Hill in Tempo, with a knight selected on the left and editable rules on the right](docs/images/playground.png)](https://skodali31.github.io/tempo/)
 
 Want knights that also move like a king, or pieces that explode when they capture?
 Instead of writing a chess program for each idea, you describe the rules and Tempo does
@@ -17,6 +16,23 @@ the Share button gives you a link that opens your variant for anyone.
 On a Mac you can keep Tempo as an app with its own window and Dock icon: in Safari choose
 **File › Add to Dock**, or in Chrome or Edge press **Install** at the top of the page. It
 works offline once installed.
+
+## Save a variant and play it later
+
+Start from a game or choose **Blank board**. Edit the rules in either editor, then
+open **My rules**, enter a name and choose **Save rules**. Tempo keeps named copies
+in this browser, separate from the draft it restores when you reload. Choose **Open**
+to start a fresh game from a saved copy. Saving under a different name keeps both versions.
+
+Use **Export .tempo** to download the current rules or **Export** beside a saved game.
+The file is plain text and includes the variant name. To play it elsewhere, choose
+**My rules → Import file**. Tempo checks the rules before asking to replace your draft.
+Choose **Save rules** on the new device to keep a local copy.
+
+Only the rules travel with the file. Move history and opponent settings stay out of it.
+Clearing site data removes local copies, so export games you want to keep.
+
+![The My rules dialog with a saved variant and options to open, export or delete it](docs/images/library.png)
 
 ## A rules file
 

@@ -1,3 +1,4 @@
+import { Library } from "./Library";
 import { useEffect, useRef, useState } from "react";
 import { Board, type Ending } from "./Board";
 import Builder from "./Builder";
@@ -249,8 +250,11 @@ export function App() {
 
   const loadGame = (name: string) => {
     const ex = EXAMPLES.find((x) => x.name === name);
-    if (!ex) return;
-    if (ex.source === source) {
+    if (ex) openRules(ex.source);
+  };
+
+  const openRules = (text: string) => {
+    if (text === source) {
       game.current?.reset();
       update();
       return;
@@ -258,8 +262,8 @@ export function App() {
     // A different game starts from its first move.
     game.current?.free();
     game.current = null;
-    setSource(ex.source);
-    if (builder) openBuilder(ex.source);
+    setSource(text);
+    if (builder) openBuilder(text);
   };
 
   return (
@@ -273,15 +277,16 @@ export function App() {
           <Logo beat={beat} />
           <span className="wordmark">tempo</span>
         </a>
-        <p className="tagline">
-          Invent a chess variant. Write the rules, or build them by clicking, and play the
-          result right here.
-        </p>
+        <Library source={source} onOpen={openRules} notify={setShareNote}
+          onRename={text => {
+            setSource(text);
+            if (builder) openBuilder(text);
+          }} />
         <nav>
           <label className="start-from">
             <span className="start-label">Start from</span>
-            <select value="" onChange={(e) => loadGame(e.target.value)}>
-              <option value="">a game…</option>
+            <select aria-label="Start from" value={EXAMPLES.find(ex => ex.source === source)?.name ?? ""} onChange={(e) => loadGame(e.target.value)}>
+              <option value="">Examples…</option>
               {EXAMPLES.map((ex) => (
                 <option key={ex.name}>{ex.name}</option>
               ))}
@@ -359,111 +364,115 @@ export function App() {
           </div>
         </section>
 
-        <section className="card right" id="board-card" tabIndex={-1} aria-label="The board">
+        <div className="card right">
           {state && (
             <>
-              <div className="title">
-                <h2>{state.name}</h2>
-                <p className={`status${state.outcome ? " over" : ""}`}>
-                  {!state.outcome && <span className={`turn ${state.turn}`} />}
-                  {status}
-                </p>
-              </div>
-              <Material state={state} side={top} label={who(top)} />
-              <Board
-                key={state.history.length + state.name}
-                state={state}
-                flipped={flipped}
-                stale={stale}
-                waiting={computerTurn}
-                forced={hints && state.forced.length > 0}
-                ending={ending}
-                onPlayAgain={() => {
-                  game.current?.reset();
-                  update();
-                }}
-                onMove={(m) => {
-                  game.current?.play(m);
-                  update();
-                }}
-              />
-              <Material state={state} side={bottom} label={who(bottom)} />
-              {note && (
-                <p className="forced-note" role="status">
-                  {note}
-                </p>
-              )}
-              {stale && <p className="note">Fix the mistakes to update the board.</p>}
-              <div className="controls">
-                <button disabled={stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)} onClick={takeBack}>
-                  Take back
-                </button>
-                <button
-                  disabled={stale || state.history.length === 0}
-                  onClick={() => {
+              <section id="board-card" tabIndex={-1} aria-label="The board">
+                <div className="title">
+                  <h2>{state.name}</h2>
+                  <p className={`status${state.outcome ? " over" : ""}`}>
+                    {!state.outcome && <span className={`turn ${state.turn}`} />}
+                    {status}
+                  </p>
+                </div>
+                <Material state={state} side={top} label={who(top)} />
+                <Board
+                  key={state.history.length + state.name}
+                  state={state}
+                  flipped={flipped}
+                  stale={stale}
+                  waiting={computerTurn}
+                  forced={hints && state.forced.length > 0}
+                  ending={ending}
+                  onPlayAgain={() => {
                     game.current?.reset();
                     update();
                   }}
-                >
-                  Start over
-                </button>
-                <button onClick={() => setFlipped(!flipped)}>Flip board</button>
-                <button disabled={stale} onClick={countMoves} title="Count every sequence of moves a few turns deep (perft)">
-                  Count moves
-                </button>
-              </div>
-              <div className="settings" role="group" aria-label="Game settings">
-                <label className="setting">
-                  <span>Play</span>
-                  <select value={computer ?? "none"} onChange={(e) => chooseOpponent(e.target.value)}>
-                    <option value="none">with a friend</option>
-                    <option value="black">White vs. computer</option>
-                    <option value="white">Black vs. computer</option>
-                  </select>
-                </label>
-                {computer && (
-                  <label className="setting">
-                    <span>Level</span>
-                    <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
-                      {LEVELS.map((l, i) => (
-                        <option key={l.name} value={i}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  onMove={(m) => {
+                    game.current?.play(m);
+                    update();
+                  }}
+                />
+                <Material state={state} side={bottom} label={who(bottom)} />
+                {note && (
+                  <p className="forced-note" role="status">
+                    {note}
+                  </p>
                 )}
-                <div className="setting">
-                  <label htmlFor="hints-switch">Point out forced moves</label>
+                {stale && <p className="note">Fix the mistakes to update the board.</p>}
+              </section>
+              <div className="transport">
+                <div className="controls">
+                  <button disabled={stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)} onClick={takeBack}>
+                    Take back
+                  </button>
                   <button
-                    id="hints-switch"
-                    className="switch small"
-                    role="switch"
-                    aria-checked={hints}
+                    disabled={stale || state.history.length === 0}
                     onClick={() => {
-                      setHints(!hints);
-                      saveHints(!hints);
+                      game.current?.reset();
+                      update();
                     }}
                   >
-                    <span />
+                    Start over
+                  </button>
+                  <button onClick={() => setFlipped(!flipped)}>Flip board</button>
+                  <button disabled={stale} onClick={countMoves} title="Count every sequence of moves a few turns deep (perft)">
+                    Count moves
                   </button>
                 </div>
+                <div className="settings" role="group" aria-label="Game settings">
+                  <label className="setting">
+                    <span>Play</span>
+                    <select value={computer ?? "none"} onChange={(e) => chooseOpponent(e.target.value)}>
+                      <option value="none">with a friend</option>
+                      <option value="black">White vs. computer</option>
+                      <option value="white">Black vs. computer</option>
+                    </select>
+                  </label>
+                  {computer && (
+                    <label className="setting">
+                      <span>Level</span>
+                      <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
+                        {LEVELS.map((l, i) => (
+                          <option key={l.name} value={i}>
+                            {l.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <div className="setting">
+                    <label htmlFor="hints-switch">Point out forced moves</label>
+                    <button
+                      id="hints-switch"
+                      className="switch small"
+                      role="switch"
+                      aria-checked={hints}
+                      onClick={() => {
+                        setHints(!hints);
+                        saveHints(!hints);
+                      }}
+                    >
+                      <span />
+                    </button>
+                  </div>
+                </div>
+                {perft && (
+                  <pre className="perft" aria-label="Move sequences by depth">
+                    {perft}
+                  </pre>
+                )}
+                {state.history.length > 0 && (
+                  <ol className="history" aria-label="Moves played">
+                    {state.history.map((m, i) => (
+                      <li key={i}>{m}</li>
+                    ))}
+                  </ol>
+                )}
               </div>
-              {perft && (
-                <pre className="perft" aria-label="Move sequences by depth">
-                  {perft}
-                </pre>
-              )}
-              {state.history.length > 0 && (
-                <ol className="history" aria-label="Moves played">
-                  {state.history.map((m, i) => (
-                    <li key={i}>{m}</li>
-                  ))}
-                </ol>
-              )}
             </>
           )}
-        </section>
+        </div>
       </main>
 
       <footer>

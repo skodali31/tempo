@@ -62,7 +62,8 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
   // A move just made by a click, or by the computer, slides its piece from where it was.
   // A dragged piece is already where it lands, and taking back or starting over doesn't
   // slide anything.
-  const [slides] = useState(() => !dropped && last !== null && state.history.length === shownMoves + 1);
+  const [pulse] = useState(() => last !== null && state.history.length === shownMoves + 1);
+  const [slides] = useState(() => !dropped && pulse);
   useEffect(() => {
     shownMoves = state.history.length;
     dropped = false;
@@ -191,6 +192,10 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
             ]
               .filter(Boolean)
               .join(" ");
+            // A single wave across the two axes of the landing square.
+            const distance = pulse && last
+              ? Math.abs(file - last.to % width) + Math.abs(rank - Math.floor(last.to / width))
+              : Infinity;
             const piece = cell && pieces[cell.piece];
             return (
               <button
@@ -210,6 +215,8 @@ export function Board({ state, flipped, stale, waiting = false, forced = false, 
                   squareName(sq, width) + (piece ? `, ${cell.side} ${piece.name}` : "")
                 }
               >
+                {distance < 4 && <span aria-hidden className="impact"
+                  style={{ animationDelay: ((slides ? 140 : 0) + distance * 48) + "ms", opacity: 1 / (distance + 1) }} />}
                 {piece && <Glyph piece={piece} side={cell.side} />}
                 {file === cols[0] && <span className="coord rank">{rank + 1}</span>}
                 {rank === rows[height - 1] && (

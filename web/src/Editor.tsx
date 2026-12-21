@@ -35,6 +35,10 @@ function marked(text: string, problems: Problem[]): ReactNode[] {
       return [start, end] as const;
     })
     .sort((a, b) => a[0] - b[0]);
+  if (!ranges.length) {
+    return text.split(/(#[^\n]*|"[^"\n]*"|\b(?:game|board|piece|step|leap|slide|win|promote|setup|rule|capture|castle|by)\b)/g)
+      .map((token, i) => i % 2 ? <span key={i} className={token.startsWith("#") ? "comment" : token.startsWith('"') ? "string" : "keyword"}>{token}</span> : token);
+  }
   const out: ReactNode[] = [];
   let at = 0;
   ranges.forEach(([start, end], i) => {
@@ -93,7 +97,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(
           </div>
         ))}
       </div>
-      <div className="code">
+      <div className={problems.length ? "code" : "code colored"}>
         <pre className="shadow" ref={shadow} aria-hidden>
           {marked(value, problems)}
         </pre>

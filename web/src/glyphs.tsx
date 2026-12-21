@@ -1,3 +1,4 @@
+import { Facet } from "./Facet";
 // How pieces are drawn. Chess symbols get chess glyphs (with U+FE0E so they never turn
 // into emoji). A few invented pieces, known by name, get pictures drawn here. Any other
 // piece shows its letter on a token.
@@ -105,6 +106,6 @@ function face(piece: Shown): ReactNode {
  */
 export function Glyph({ piece, side, className = "piece" }: { piece: Shown; side?: "white" | "black"; className?: string }) {
   const kind = kindOf(piece);
-  const classes = [className, side, kind !== "glyph" && kind].filter(Boolean).join(" ");
-  return <span className={classes}>{face(piece)}</span>;
+  const classes = [className, side, kind !== "glyph" ? kind : "facet"].filter(Boolean).join(" ");
+  return <span className={classes}>{kind === "glyph" && side ? <Facet symbol={piece.symbol} side={side} /> : face(piece)}</span>;
 }
