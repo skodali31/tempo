@@ -1,5 +1,6 @@
+import { ClockSettings, ClockFace, type Control, type Times } from "./Clock";
 import { Library } from "./Library";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Board, type Ending } from "./Board";
 import type { Premove } from "./premoves";
 import { MoveTrace } from "./MoveTrace";
@@ -114,11 +115,60 @@ export function App() {
   const [hints, setHints] = useState(loadHints);
   const [shareNote, setShareNote] = useState<string | null>(null);
 
+  const [control, setControl] = useState<Control | null>(null);
+  const [times, setTimes] = useState<Times>({ white: 0, black: 0 });
+  const [started, setStarted] = useState<number | null>(null);
+  const snapshots = useRef<Times[]>([]);
+  const [flag, setFlag] = useState<Side | null>(null);
+  const resetTime = (settings = control) => {
+    const base = settings?.base ?? 0;
+    snapshots.current = [];
+    setTimes({ white: base, black: base });
+    setFlag(null);
+    setStarted(null);
+  };
+  const running = !!control && !!state && !state.outcome && !review && !flag && !problems.length;
+  const turn = state?.turn;
+  useEffect(() => {
+    if (!turn) return;
+    if (!running) {
+      if (started !== null) {
+        const elapsed = performance.now() - started;
+        setTimes((t) => ({ ...t, [turn]: Math.max(0, t[turn] - elapsed) }));
+        setStarted(null);
+      }
+      return;
+    }
+    if (started === null) {
+      setStarted(performance.now());
+      return;
+    }
+    const remaining = times[turn] - (performance.now() - started);
+    const timer = setTimeout(() => {
+      clearQueue();
+      setFlag(turn);
+    }, Math.ceil(remaining));
+    return () => clearTimeout(timer);
+  }, [running, started, times, turn]);
+  const face = (side: Side) =>
+    control && (
+      <ClockFace
+        side={side}
+        time={flag === side ? 0 : times[side]}
+        started={running && turn === side ? started : null}
+      />
+    );
+
   const openBuilder = (text: string) => {
     const result = outlineOf(text);
     setCantSwitch(!result.ok);
     if (result.ok) setBuilder({ start: result.items, key: Date.now() });
   };
+
+  const syncClock = useEffectEvent((previous: number, next: number) => {
+    if (!previous) resetTime();
+    else if (next < previous) restoreTime(next);
+  });
 
   // Recompile shortly after each edit. The moves played so far are replayed on the new
   // game for as long as they're still legal, so a rule can be changed mid-game.
@@ -143,7 +193,9 @@ export function App() {
       for (const m of history) if (!result.game.play(m)) break;
       setProblems([]);
       setPerft(null);
-      setState(stateOf(result.game));
+      const next = stateOf(result.game);
+      syncClock(history.length, next.history.length);
+      setState(next);
     }, 150);
     return () => clearTimeout(timer);
   }, [source]);
@@ -196,8 +248,15 @@ export function App() {
     return () => clearTimeout(timer);
   }, [shareNote]);
 
-  const update = (action: "reset" | "reply" | "play" = "reset") => {
-    if (action === "reset") clearQueue();
+  const restoreTime = (ply: number) => {
+    setTimes(snapshots.current[ply] ?? { white: control?.base ?? 0, black: control?.base ?? 0 });
+    snapshots.current.length = ply;
+    setStarted(null);
+    setFlag(null);
+  };
+  const update = (action: "undo" | "reset" | "reply" | "play" = "reset", settings = control) => {
+    if (action === "reset") resetTime(settings);
+    if (action === "reset" || action === "undo") clearQueue();
     if (action === "play" && queue.length) setQueue((previous) => previous.slice(1));
     setReview(null);
     if (game.current) setState(stateOf(game.current));
@@ -205,21 +264,50 @@ export function App() {
     setBeat((b) => b + 1);
   };
 
+  // Check the deadline synchronously too, in case the browser throttled timers.
+  const play = (move: string, action: "play" | "reply") => {
+    if (!state || flag || review || state.outcome) return;
+    const now = performance.now();
+    const side = state.turn;
+    const left = times[side] - (started === null ? 0 : now - started);
+    if (control && left <= 0) {
+      setFlag(side);
+      clearQueue();
+      return;
+    }
+    if (!game.current?.play(move)) return;
+    if (control) {
+      snapshots.current[state.history.length] = times;
+      setTimes({ ...times, [side]: left + control.bonus });
+      setStarted(stateOf(game.current).outcome ? null : now);
+    }
+    update(action);
+  };
+
   const computerTurn =
-    !review && compiled.current === source && !!state && !state.outcome && !problems.length && computer === state.turn;
+    !flag &&
+    !review &&
+    compiled.current === source &&
+    !!state &&
+    !state.outcome &&
+    !problems.length &&
+    computer === state.turn;
 
   // Leave time to queue a premove. If anything changes while it thinks (a
   // take-back, an edit to the rules), its answer is thrown away.
   useEffect(() => {
     if (!computerTurn || !state) return;
     let cancelled = false;
+    // Reserve most of a short clock for actual search, even during a long premove chain.
+    const budget = control ? times[state.turn] / 5 : Infinity;
+    const cutoff = (started ?? performance.now()) + budget;
     const reply = think(compiled.current, state.history, level);
     inputDeadline.current = 0;
     let timer: ReturnType<typeof setTimeout>;
     const playReply = async () => {
       const m = await reply;
       // Give consecutive premoves a chance to finish without restarting the search.
-      const remaining = inputDeadline.current - performance.now();
+      const remaining = Math.min(cutoff, inputDeadline.current) - performance.now();
       if (!cancelled && remaining > 0) {
         timer = setTimeout(playReply, remaining);
         return;
@@ -227,15 +315,14 @@ export function App() {
       const g = game.current;
       if (cancelled || !m || !g) return;
       if (stateOf(g).history.length !== state.history.length) return;
-      g.play(m);
-      update("reply");
+      play(m, "reply");
     };
-    timer = setTimeout(playReply, 1200);
+    timer = setTimeout(playReply, Math.min(1200, budget));
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [computerTurn, state, level]);
+  }, [computerTurn, state, level, started, control, times]);
 
   // Taking back against the computer undoes its reply too, so it's your move again.
   const takeBack = () => {
@@ -243,7 +330,8 @@ export function App() {
     if (!g) return;
     g.undo();
     if (computer && stateOf(g).turn === computer) g.undo();
-    update();
+    restoreTime(stateOf(g).history.length);
+    update("undo");
   };
 
   const chooseOpponent = (value: string) => {
@@ -301,19 +389,31 @@ export function App() {
   // A line under the board when the rules leave the player to move only a few moves.
   const mover = state && who(state.turn);
   const note =
-    !review && state && !stale && hints ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
-  const ending = state?.outcome ? endingOf(state.outcome, computer) : null;
+    !flag && !review && state && !stale && hints
+      ? forcedNote(state, mover === "Computer" ? "The computer" : mover!)
+      : null;
+  const ending = flag
+    ? {
+        title: flag === "white" ? "Black wins" : "White wins",
+        detail: (flag === "white" ? "White" : "Black") + " ran out of time.",
+        loser: flag,
+      }
+    : state?.outcome
+      ? endingOf(state.outcome, computer)
+      : null;
   const status = review
     ? ply
       ? "Reviewing move " + ply
       : "Starting position"
     : !state
       ? ""
-      : state.outcome
-        ? state.outcome.text
-        : computerTurn
-          ? `The computer is thinking${state.check ? " (in check)" : ""}…`
-          : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
+      : flag
+        ? ending?.detail
+        : state.outcome
+          ? state.outcome.text
+          : computerTurn
+            ? `The computer is thinking${state.check ? " (in check)" : ""}…`
+            : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
 
   const loadGame = (name: string) => {
     const ex = EXAMPLES.find((x) => x.name === name);
@@ -519,6 +619,14 @@ export function App() {
                       <span />
                     </button>
                   </div>
+                  <ClockSettings
+                    control={control}
+                    start={(settings) => {
+                      game.current?.reset();
+                      update("reset", settings);
+                      setControl(settings);
+                    }}
+                  />
                 </div>
                 <h3>Move history</h3>
                 {state.history.length === 0 && <p className="hint">Play a move to begin.</p>}
@@ -539,14 +647,14 @@ export function App() {
               </aside>
               <section id="board-card" tabIndex={-1} aria-label="The board">
                 <p className="compact-status">{status}</p>
-                <Material state={shown} side={top} label={who(top)} />
+                <Material state={shown} side={top} label={who(top)} clock={face(top)} />
                 <Board
-                  key={JSON.stringify([shown.history.length, shown.name, !!review, computer])}
+                  key={JSON.stringify([shown.history.length, shown.name, !!review, computer, flag])}
                   state={shown}
                   rules={compiled.current}
                   flipped={flipped}
                   stale={stale}
-                  waiting={computerTurn || !!review}
+                  waiting={!!flag || computerTurn || !!review}
                   queue={queue}
                   player={computer === "black" ? "white" : computer === "white" ? "black" : null}
                   onQueueInput={() => {
@@ -558,17 +666,17 @@ export function App() {
                     clearQueue();
                     setShareNote("The next premove is illegal in this position. Queue cleared.");
                   }}
-                  forced={hints && state.forced.length > 0}
+                  forced={!flag && hints && state.forced.length > 0}
                   ending={review ? null : ending}
                   onPlayAgain={() => {
                     game.current?.reset();
                     update();
                   }}
                   onMove={(m) => {
-                    if (game.current?.play(m)) update("play");
+                    play(m, "play");
                   }}
                 />
-                <Material state={shown} side={bottom} label={who(bottom)} />
+                <Material state={shown} side={bottom} label={who(bottom)} clock={face(bottom)} />
                 {queue.length > 0 && (
                   <div className="queue">
                     <div ref={queueLine} className="line" aria-label="Queued moves" role="status">
@@ -647,7 +755,7 @@ export function App() {
                       Take back
                     </button>
                     <button
-                      disabled={!!review || stale || state.history.length === 0}
+                      disabled={!!review || stale || (!control && state.history.length === 0)}
                       onClick={() => {
                         game.current?.reset();
                         update();

@@ -35,6 +35,19 @@ On desktop, **Move trace** below the history shows the current position as a
 miniature grid. Click it to replay the last move, or select an earlier move in
 the history to see its path.
 
+## Chess clock
+
+Choose **Clock** in the opponent panel to start a timed game. Set minutes and
+seconds per player and the seconds each player earns after completing a move.
+For example, 5:00 + 3s gives each side five minutes and adds three seconds
+after every legal move, including premoves. Set the increment to zero for a
+fixed time limit.
+
+Review pauses both clocks. Taking back a move restores the previous times.
+Starting a timed or untimed game resets the board.
+
+![A timed game with the computer’s active clock highlighted](docs/images/clock.png)
+
 ## Premoves and board annotations
 
 While the computer thinks, keep clicking or dragging your pieces to queue moves.

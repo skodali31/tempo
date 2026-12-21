@@ -3,7 +3,17 @@
 import { Glyph } from "./glyphs";
 import type { Side, State } from "./tempo";
 
-export function Material({ state, side, label }: { state: State; side: Side; label: string }) {
+export function Material({
+  state,
+  side,
+  label,
+  clock,
+}: {
+  clock?: React.ReactNode;
+  state: State;
+  side: Side;
+  label: string;
+}) {
   const other: Side = side === "white" ? "black" : "white";
   // What this player has taken is what the other one has lost.
   const taken = state.lost[other];
@@ -27,6 +37,7 @@ export function Material({ state, side, label }: { state: State; side: Side; lab
           +{lead}
         </span>
       )}
+      {clock}
     </div>
   );
 }
