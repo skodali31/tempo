@@ -1,27 +1,41 @@
-const pieces = import.meta.glob<string>("./pieces/*.png", {
-  eager: true,
-  query: "?url",
-  import: "default",
-});
-// How pieces are drawn. Chess symbols get chess glyphs (with U+FE0E so they never turn
-// into emoji). A few invented pieces, known by name, get pictures drawn here. Any other
-// piece shows its letter on a token.
 import type { ReactNode } from "react";
-
-const GLYPHS: Record<string, string> = {
-  K: "♚",
-  Q: "♛",
-  R: "♜",
-  B: "♝",
-  N: "♞",
-  P: "♟",
-};
 
 /** The stand every picture sits on. */
 const BASE = "M10 40h25a2 2 0 0 0 0-4H10a2 2 0 0 0 0 4z";
 
 /** Pictures on a 45 by 45 grid: `body` is filled, `lines` are drawn on top of it. */
-const PICTURES: Record<string, { body: string[]; lines?: string[]; dots?: [number, number, number][] }> = {
+type Drawing = { body: string[]; lines?: string[]; dots?: [number, number, number][] };
+
+const CLASSIC: Record<string, Drawing> = {
+  P: {
+    body: ["M11 39v-3q6-4 8-13l-2-2h11l-2 2q2 9 8 13v3Z", "M22.5 8a6.8 6.8 0 1 1 0 13.6 6.8 6.8 0 1 1 0-13.6Z"],
+    lines: ["M13 35h19"],
+  },
+  R: {
+    body: ["M8 39v-4l4-4 1-13-4-4V6h6v5h5V6h5v5h5V6h6v8l-4 4 1 13 4 4v4Z"],
+    lines: ["M11 15h23M14 19h17M13 31h19M10 35h25"],
+  },
+  B: {
+    body: ["M8 39v-3l8-5v-4C4 17 19 13 22.5 5L26 10l-6 10 8-8q10 8 1 15v4l8 5v3Z"],
+    lines: ["M17 27h11M17 31h11M11 35h23"],
+  },
+  N: {
+    body: ["M8 39v-4q2-5 9-8 6-3 6-9l-4 3-6 1-4 4-4-4 8-11 5-2V4l6 4C36 9 39 23 36 35v4Z"],
+    lines: ["M25 12q11 5 7 19M10 35h24"],
+    dots: [[15.5,14,1.25],[9,21,.8]],
+  },
+  Q: {
+    body: ["M8 39v-4l4-4L6 12l10 10-2-14 8.5 13L31 8l-2 14 10-10-6 19 4 4v4Z",
+      ...[[6,12],[14,8],[31,8],[39,12]].map(([x,y]) => `M${x} ${y-2}a2 2 0 1 1 0 4 2 2 0 1 1 0-4`)],
+    lines: ["M12 28q10-3 21 0M13 31h19M10 35h25"],
+  },
+  K: {
+    body: ["M21 14v-4h-4V7h4V3h3v4h4v3h-4v4C37 7 45 18 33 29v3l4 3v4H8v-4l4-3v-3C0 18 8 7 21 14Z"],
+    lines: ["M22.5 15v9M12 28q10-4 21 0M13 32q10-3 19 0M10 35h25"],
+  },
+};
+
+const PICTURES: Record<string, Drawing> = {
   // A horse's head with stripes down the neck.
   zebra: {
     body: [
@@ -84,11 +98,11 @@ type Shown = { name: string; symbol: string };
 /** Whether a piece is drawn as a picture, a chess glyph, or its letter. */
 export function kindOf(piece: Shown): "picture" | "glyph" | "letter" {
   if (PICTURES[piece.name.toLowerCase()]) return "picture";
-  return GLYPHS[piece.symbol.toUpperCase()] ? "glyph" : "letter";
+  return CLASSIC[piece.symbol.toUpperCase()] ? "glyph" : "letter";
 }
 
 function face(piece: Shown): ReactNode {
-  const picture = PICTURES[piece.name.toLowerCase()];
+  const picture = PICTURES[piece.name.toLowerCase()] ?? CLASSIC[piece.symbol.toUpperCase()];
   if (picture) {
     return (
       <svg viewBox="0 0 45 45" aria-hidden>
@@ -104,8 +118,7 @@ function face(piece: Shown): ReactNode {
       </svg>
     );
   }
-  const g = GLYPHS[piece.symbol.toUpperCase()];
-  return g ? g + "︎" : piece.symbol.toUpperCase();
+  return piece.symbol.toUpperCase();
 }
 
 /**
@@ -123,10 +136,5 @@ export function Glyph({
 }) {
   const kind = kindOf(piece);
   const classes = [className, side, kind !== "glyph" ? kind : "facet"].filter(Boolean).join(" ");
-  const image = pieces[`./pieces/${side === "black" ? "b" : "w"}${piece.symbol.toUpperCase()}.png`];
-  return (
-    <span className={classes}>
-      {kind === "glyph" && image ? <img src={image} alt="" draggable={false} /> : face(piece)}
-    </span>
-  );
+  return <span className={classes}>{face(piece)}</span>;
 }

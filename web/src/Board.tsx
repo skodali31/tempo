@@ -75,7 +75,7 @@ export function Board({
       if (old.get(name) !== current.get(name)) {
         grid.current
           ?.querySelector(`[data-sq="${index}"] .piece`)
-          ?.animate([{ offset: 0.45, filter: "brightness(1.6) drop-shadow(0 0 6px #7ef4ea)" }], 440);
+          ?.animate([{ offset: 0.45, filter: "brightness(1.6) drop-shadow(0 0 6px #ff8894)" }], 440);
       }
     });
   }, [rules, state]);
@@ -300,7 +300,7 @@ export function Board({
                 onPointerCancel={() => setDrag(null)}
                 aria-label={squareName(sq, width) + (piece ? `, ${cell.side} ${piece.name}` : "")}
               >
-                {target && <span className="glass" aria-hidden />}
+                {target && <span className="move-ring" aria-hidden />}
                 {distance < 4 && (
                   <span
                     aria-hidden

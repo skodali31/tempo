@@ -5,7 +5,7 @@ build them by clicking, and Tempo turns them into a program that knows every leg
 
 **[Try it in your browser](https://skodali31.github.io/tempo/)**
 
-[![King of the Hill, with move history on the left, legal knight moves lit in turquoise and the visual builder on the right](docs/images/playground.png)](https://skodali31.github.io/tempo/)
+[![King of the Hill, with move history on the left, legal knight moves marked with ivory rings and the visual builder on the right](docs/images/playground.png)](https://skodali31.github.io/tempo/)
 
 Want knights that also move like a king, or pieces that explode when they capture?
 Instead of writing a chess program for each idea, you describe the rules and Tempo does
@@ -31,7 +31,7 @@ has played one.
 Under **Opponent**, choose a side to play against the computer. The four levels
 are Adagio (easy), Andante (medium), Allegro (hard) and Presto (hardest).
 
-While the computer thinks, click or drag to queue one **premove**. The two violet
+While the computer thinks, click or drag to queue one **premove**. The two gold
 squares show your choice. Press Escape or choose **Cancel premove** to clear it.
 Tempo plays it only if it’s legal after the reply. If you have a choice of
 promotion pieces, Tempo waits for you to pick one.
