@@ -43,7 +43,10 @@ For example, 5:00 + 3s gives each side five minutes and adds three seconds
 after every legal move, including premoves. Set the increment to zero for a
 fixed time limit.
 
-Review pauses both clocks. Taking back a move restores the previous times.
+The countdown starts after your first move, even if the computer opens as White.
+Use **Pause clock** below the board to freeze both clocks and play, including
+computer replies and queued premoves. **Resume clock** continues the game.
+Review also pauses both clocks. Taking back a move restores the previous times.
 Starting a timed or untimed game resets the board.
 
 ![A timed game with the computer’s active clock highlighted](docs/images/clock.png)

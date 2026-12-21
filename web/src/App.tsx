@@ -118,16 +118,28 @@ export function App() {
   const [control, setControl] = useState<Control | null>(null);
   const [times, setTimes] = useState<Times>({ white: 0, black: 0 });
   const [started, setStarted] = useState<number | null>(null);
+  const [firstPlayerPly, setFirstPlayerPly] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
   const snapshots = useRef<Times[]>([]);
   const [flag, setFlag] = useState<Side | null>(null);
   const resetTime = (settings = control) => {
     const base = settings?.base ?? 0;
     snapshots.current = [];
+    setFirstPlayerPly(null);
+    setPaused(false);
     setTimes({ white: base, black: base });
     setFlag(null);
     setStarted(null);
   };
-  const running = !!control && !!state && !state.outcome && !review && !flag && !problems.length;
+  const running =
+    firstPlayerPly !== null &&
+    !paused &&
+    !!control &&
+    !!state &&
+    !state.outcome &&
+    !review &&
+    !flag &&
+    !problems.length;
   const turn = state?.turn;
   useEffect(() => {
     if (!turn) return;
@@ -251,6 +263,10 @@ export function App() {
   const restoreTime = (ply: number) => {
     setTimes(snapshots.current[ply] ?? { white: control?.base ?? 0, black: control?.base ?? 0 });
     snapshots.current.length = ply;
+    if (firstPlayerPly !== null && ply < firstPlayerPly) {
+      setFirstPlayerPly(null);
+      setPaused(false);
+    }
     setStarted(null);
     setFlag(null);
   };
@@ -266,7 +282,7 @@ export function App() {
 
   // Check the deadline synchronously too, in case the browser throttled timers.
   const play = (move: string, action: "play" | "reply") => {
-    if (!state || flag || review || state.outcome) return;
+    if (!state || paused || flag || review || state.outcome) return;
     const now = performance.now();
     const side = state.turn;
     const left = times[side] - (started === null ? 0 : now - started);
@@ -279,7 +295,8 @@ export function App() {
     if (control) {
       snapshots.current[state.history.length] = times;
       setTimes({ ...times, [side]: left + control.bonus });
-      setStarted(stateOf(game.current).outcome ? null : now);
+      if (action === "play" && firstPlayerPly === null) setFirstPlayerPly(state.history.length + 1);
+      if (action === "play" || firstPlayerPly !== null) setStarted(stateOf(game.current).outcome ? null : now);
     }
     update(action);
   };
@@ -296,7 +313,7 @@ export function App() {
   // Leave time to queue a premove. If anything changes while it thinks (a
   // take-back, an edit to the rules), its answer is thrown away.
   useEffect(() => {
-    if (!computerTurn || !state) return;
+    if (paused || !computerTurn || !state) return;
     let cancelled = false;
     // Reserve most of a short clock for actual search, even during a long premove chain.
     const budget = control ? times[state.turn] / 5 : Infinity;
@@ -322,7 +339,7 @@ export function App() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [computerTurn, state, level, started, control, times]);
+  }, [paused, computerTurn, state, level, started, control, times]);
 
   // Taking back against the computer undoes its reply too, so it's your move again.
   const takeBack = () => {
@@ -405,15 +422,17 @@ export function App() {
     ? ply
       ? "Reviewing move " + ply
       : "Starting position"
-    : !state
-      ? ""
-      : flag
-        ? ending?.detail
-        : state.outcome
-          ? state.outcome.text
-          : computerTurn
-            ? `The computer is thinking${state.check ? " (in check)" : ""}…`
-            : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
+    : paused
+      ? "Clock paused"
+      : !state
+        ? ""
+        : flag
+          ? ending?.detail
+          : state.outcome
+            ? state.outcome.text
+            : computerTurn
+              ? `The computer is thinking${state.check ? " (in check)" : ""}…`
+              : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
 
   const loadGame = (name: string) => {
     const ex = EXAMPLES.find((x) => x.name === name);
@@ -654,13 +673,15 @@ export function App() {
                   rules={compiled.current}
                   flipped={flipped}
                   stale={stale}
-                  waiting={!!flag || computerTurn || !!review}
+                  waiting={paused || !!flag || computerTurn || !!review}
                   queue={queue}
                   player={computer === "black" ? "white" : computer === "white" ? "black" : null}
                   onQueueInput={() => {
                     inputDeadline.current = performance.now() + 1200;
                   }}
-                  onPremove={computerTurn ? (move) => setQueue((previous) => [...previous, move]) : undefined}
+                  onPremove={
+                    !paused && computerTurn ? (move) => setQueue((previous) => [...previous, move]) : undefined
+                  }
                   clearPremove={clearQueue}
                   onInvalid={() => {
                     clearQueue();
@@ -676,7 +697,30 @@ export function App() {
                     play(m, "play");
                   }}
                 />
-                <Material state={shown} side={bottom} label={who(bottom)} clock={face(bottom)} />
+                <Material
+                  state={shown}
+                  side={bottom}
+                  label={who(bottom)}
+                  clock={
+                    <>
+                      {control &&
+                        !ending &&
+                        !review &&
+                        !stale &&
+                        (firstPlayerPly === null ? (
+                          <span className="clock-ready">Starts on your first move</span>
+                        ) : (
+                          <button className="clock-toggle" onClick={() => setPaused(!paused)}>
+                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                              <path d={paused ? "M4 2L14 8 4 14Z" : "M3 2h4v12H3zM9 2h4v12H9z"} />
+                            </svg>
+                            {paused ? "Resume clock" : "Pause clock"}
+                          </button>
+                        ))}
+                      {face(bottom)}
+                    </>
+                  }
+                />
                 {queue.length > 0 && (
                   <div className="queue">
                     <div ref={queueLine} className="line" aria-label="Queued moves" role="status">

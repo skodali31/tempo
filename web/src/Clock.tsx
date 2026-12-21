@@ -98,7 +98,7 @@ export function ClockSettings({ control, start }: { control: Control | null; sta
             Seconds added after each move
             <input type="number" min="0" max="999" required {...field("bonus")} />
           </label>
-          <p>Starting a new game resets the board. The clock starts immediately.</p>
+          <p>Starting a new game resets the board. The clock starts after your first move.</p>
           <button className="btn" type="submit">
             Start timed game
           </button>
