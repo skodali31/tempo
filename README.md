@@ -5,7 +5,7 @@ build them by clicking, and Tempo turns them into a program that knows every leg
 
 **[Try it in your browser](https://skodali31.github.io/tempo/)**
 
-[![King of the Hill, with move history on the left, legal knight moves marked with ivory rings and the visual builder on the right](docs/images/playground.png)](https://skodali31.github.io/tempo/)
+[![King of the Hill, with move history on the left, legal knight moves marked with ivory rings and the visual builder on the right](docs/images/tempo-playground-ruby.png)](https://skodali31.github.io/tempo/)
 
 Want knights that also move like a king, or pieces that explode when they capture?
 Instead of writing a chess program for each idea, you describe the rules and Tempo does
@@ -48,8 +48,6 @@ Use **Pause clock** below the board to freeze both clocks and play, including
 computer replies and queued premoves. **Resume clock** continues the game.
 Review also pauses both clocks. Taking back a move restores the previous times.
 Starting a timed or untimed game resets the board.
-
-![A timed game with the computer’s active clock highlighted](docs/images/clock.png)
 
 ## Premoves and board annotations
 
