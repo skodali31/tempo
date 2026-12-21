@@ -514,6 +514,9 @@ export function App() {
           <nav>
             <Install onNote={setShareNote} />
             <button className="btn prominent" onClick={share} title="Copy a link that opens these rules">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 12V2m-4 4 4-4 4 4M4 9H3v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9h-1" />
+              </svg>
               Share
             </button>
             <a className="wide-only" href={`${REPO}/blob/main/docs/language.md`}>
