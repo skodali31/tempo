@@ -11,12 +11,14 @@ import {
 import { Glyph } from "./glyphs";
 import { squareName, type Move, type State } from "./tempo";
 
-export type Premove = Pick<Move, "from" | "to">;
+import { matches, project, type Premove } from "./premoves";
 
 interface Props {
-  premove: Premove | null;
-  onPremove?: (move: Premove | null) => void;
+  queue: Premove[];
+  player: State["turn"] | null;
+  onPremove?: (move: Premove) => void;
   clearPremove: () => void;
+  onInvalid: () => void;
   state: State;
   rules: string;
   flipped: boolean;
@@ -47,9 +49,11 @@ let dropped = false;
 
 export function Board({
   state,
-  premove,
+  queue,
+  player,
   onPremove,
   clearPremove,
+  onInvalid,
   rules,
   flipped,
   stale,
@@ -96,31 +100,38 @@ export function Board({
   } | null>(null);
   // Set when a pointer action has already handled the click that follows it.
   const skipClick = useRef(false);
-  const { width, height, board, pieces, moves, last, turn } = state;
+  const { width, height, pieces, moves, last, turn } = state;
+  const premove = queue[0];
+  const board = onPremove && premove ? project(state.board, queue) : state.board;
+  const numbered = new Map(queue.map(({ to }, i) => [to, i + 1]));
   const live = !stale && !waiting && !state.outcome && !premove;
   const queueing = !!onPremove && !stale && !state.outcome;
-  const own = (sq: number) => !!board[sq] && board[sq]?.side !== turn;
+  useEffect(() => {
+    setSelected(null);
+    setDrag(null);
+  }, [queueing, queue.length]);
+  const own = (sq: number) => board[sq]?.side === player;
 
   // Only the resulting position knows whether the queued move is legal, including
   // checks, forced captures, promotions and user-defined pieces.
   useEffect(() => {
-    if (!premove || waiting || stale) return;
-    const legal = moves.filter((m) => m.from === premove.from && m.to === premove.to);
+    if (!premove || waiting || stale || choosing) return;
+    const legal = matches(moves, premove);
     if (state.outcome || !legal.length) {
-      clearPremove();
+      if (state.outcome) clearPremove();
+      else onInvalid();
       return;
     }
     if (legal.length > 1) {
       setChoosing(legal);
-      clearPremove();
       return;
     }
     const timer = setTimeout(() => onMove(legal[0].name), 180);
     return () => clearTimeout(timer);
-  }, [premove, waiting, stale, moves, state.outcome, clearPremove, onMove]);
+  }, [premove, waiting, stale, choosing, moves, state.outcome, clearPremove, onInvalid, onMove]);
 
   useEffect(() => {
-    if (!queueing && !premove) return;
+    if ((!queueing && !premove) || choosing) return;
     const escape = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setSelected(null);
@@ -129,7 +140,7 @@ export function Board({
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [queueing, premove, clearPremove]);
+  }, [queueing, premove, choosing, clearPremove]);
 
   // A move just made by a click, or by the computer, slides its piece from where it was.
   // A dragged piece is already where it lands, and taking back or starting over doesn't
@@ -150,7 +161,6 @@ export function Board({
     setChoosing(null);
     if (queueing) {
       if (selected !== null && !own(sq)) onPremove({ from: selected, to: sq });
-      else onPremove(null);
       setSelected(own(sq) && selected !== sq ? sq : null);
       return;
     }
@@ -190,7 +200,6 @@ export function Board({
     if (e.button !== 0) return;
     if (queueing) {
       if (!own(sq)) return;
-      onPremove(null);
     } else if (!live || from(sq).length === 0) return;
     try {
       // Keeps the moves and the release coming here even when the pointer leaves.
@@ -228,6 +237,7 @@ export function Board({
   };
 
   const cancelPromotion = () => {
+    if (premove) clearPremove();
     dropped = false;
     setChoosing(null);
   };
@@ -263,7 +273,7 @@ export function Board({
               "sq",
               (rank + file) % 2 === 0 ? "dark" : "light",
               sq === selected && "selected",
-              (premove?.from === sq || premove?.to === sq) && "queued",
+              (premove?.from === sq || numbered.has(sq)) && "queued",
               queueing && own(sq) && "movable",
               last && (sq === last.from || sq === last.to) && "last",
               sq === checked && "checked",
@@ -309,6 +319,7 @@ export function Board({
                   />
                 )}
                 {piece && <Glyph piece={piece} side={cell.side} />}
+                {numbered.has(sq) && <span className="order-badge">{numbered.get(sq)}</span>}
                 {file === cols[0] && <span className="coord rank">{rank + 1}</span>}
                 {rank === rows[height - 1] && <span className="coord file">{String.fromCharCode(97 + file)}</span>}
               </button>

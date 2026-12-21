@@ -31,12 +31,24 @@ has played one.
 Under **Opponent**, choose a side to play against the computer. The four levels
 are Adagio (easy), Andante (medium), Allegro (hard) and Presto (hardest).
 
-While the computer thinks, click or drag to queue one **premove**. The two gold
-squares show your choice. Press Escape or choose **Cancel premove** to clear it.
-Tempo plays it only if it’s legal after the reply. If you have a choice of
-promotion pieces, Tempo waits for you to pick one.
+On desktop, **Move trace** below the history shows the current position as a
+miniature grid. Click it to replay the last move, or select an earlier move in
+the history to see its path.
 
-![White has queued the knight from g1 to f3 while the computer thinks](docs/images/premove.png)
+## Plan a sequence
+
+While the computer thinks, click or drag to queue premoves. For more time, choose
+**Plan moves** below the board. This pauses the computer so you can add as many
+steps as you like. To move the same piece twice, start the second step from its
+projected square. The numbered gold squares and list show the plan.
+
+Choose **Undo last** to remove the last step or press Escape to clear the queue.
+**Run moves** resumes play. The preview only shows your intended moves. Tempo
+checks each step against the actual position on your turn. An illegal step stops
+the sequence and clears the rest. If a pawn has several promotion options, Tempo
+waits for you to choose.
+
+![A five-step plan for White with the computer paused](docs/images/premove.png)
 
 ## Save a variant and play it later
 
