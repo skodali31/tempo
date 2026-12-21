@@ -2422,11 +2422,35 @@ main {
 }
 .top .btn:not(.prominent), .controls button { background-image: none; }
 .top .btn.prominent {
-  background: radial-gradient(ellipse at 55% 120%,#fc3548,transparent 44%),linear-gradient(172deg,#ca3449,#590713 42%,#38030b 72%,#961427);
-  border: 1px solid #d64252;
-  border-radius: 24px;
-  box-shadow: inset 0 1px 2px #ffd9dd99,inset 0 -2px 5px #ff243977,0 2px 11px #c7172833;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   padding-inline: 20px;
+  border: 1px solid #ff87968c;
+  border-radius: 24px;
+  color: white;
+  text-shadow: 0 1px 3px #52000d;
+  backdrop-filter: blur(14px) saturate(180%);
+  background:
+    radial-gradient(ellipse at 73% 116%, #ff8d91 0, #ff233fba 24%, transparent 55%),
+    radial-gradient(ellipse at 5% 20%, #ff546585, transparent 52%),
+    linear-gradient(164deg, #e61032c9, #850018b8 58%, #d20825ce);
+  box-shadow: inset 0 1px 1px #fff9, inset 1px 0 4px #ff9fa680,
+    inset 0 -2px 3px #ff536799, 0 3px 7px #0005, 0 1px 14px #ff123633;
+}
+.top .btn.prominent::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px 3px 42%;
+  border-radius: 22px 22px 75% 30% / 22px 22px 80% 40%;
+  background: linear-gradient(170deg, #fff9, #ffffff25 44%, transparent 80%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .top .btn.prominent::before { transition: transform .4s ease; }
+  .top .btn.prominent:is(:hover,:focus-visible)::before { transform: translateX(12%) skewX(-18deg); }
+  .top .btn.prominent:active { transform: scale(.96); }
 }
 .controls button, .step-move, .top .btn { transition: box-shadow .2s, border-color .2s, transform .16s; }
 .controls button:hover:enabled,.step-move:hover:enabled,.top .btn:not(.prominent):hover,
@@ -2436,7 +2460,8 @@ main {
   color: var(--label);
   box-shadow: var(--rim);
 }
-.top .btn.prominent:hover { filter: brightness(1.25); }
+.top .btn.prominent:hover { filter: brightness(1.12); }
+.top .btn.prominent:focus-visible { outline: 2px solid #ffc2c9; outline-offset: 3px; }
 .settings select { box-shadow: var(--rim); border-color: #ffffff32; border-radius: 10px; }
 .settings .setting:nth-child(2) select {
   background-color: #2e2e31;
