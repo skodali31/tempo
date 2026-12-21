@@ -37,7 +37,7 @@ the history to see its path.
 
 ## Chess clock
 
-Choose **Clock** in the opponent panel to start a timed game. Set minutes and
+Choose **Clock** in the opponent panel to start a timed game. Pick a preset such as 3 + 2 or 15 + 10, or set minutes and
 seconds per player and the seconds each player earns after completing a move.
 For example, 5:00 + 3s gives each side five minutes and adds three seconds
 after every legal move, including premoves. Set the increment to zero for a
@@ -51,6 +51,8 @@ Starting a timed or untimed game resets the board.
 ## Premoves and board annotations
 
 While the computer thinks, keep clicking or dragging your pieces to queue moves.
+To queue a recapture, target the square your own piece occupies. If the opponent
+leaves it alone, the illegal recapture clears the queue.
 To move a piece twice, start from its projected square. Each input gives you
 another 1.2 seconds to continue. Gold numbers show the planned destinations.
 

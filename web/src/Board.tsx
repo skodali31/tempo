@@ -181,8 +181,9 @@ export function Board({
     setChoosing(null);
     if (queueing) {
       onQueueInput();
-      if (selected !== null && !own(sq)) onPremove({ from: selected, to: sq });
-      setSelected(own(sq) && selected !== sq ? sq : null);
+      // A friendly target can be captured before this recapture runs.
+      if (selected !== null && selected !== sq) onPremove({ from: selected, to: sq });
+      setSelected(selected === null && own(sq) ? sq : null);
       return;
     }
     if (!live) return;
@@ -246,7 +247,7 @@ export function Board({
     }
     setChoosing(null);
     // Picking up a piece selects it, so the click that follows mustn't unselect it.
-    if (selected !== sq) {
+    if (selected !== sq && (!queueing || selected === null)) {
       setSelected(sq);
       skipClick.current = true;
     }
@@ -288,7 +289,7 @@ export function Board({
     const to = squareAt(e.clientX, e.clientY);
     if (queueing) {
       onQueueInput();
-      if (to !== null && !own(to)) onPremove({ from: drag.sq, to });
+      if (to !== null && to !== drag.sq) onPremove({ from: drag.sq, to });
       setSelected(null);
     } else if (live && to !== null && to !== drag.sq) moveTo(drag.sq, to);
   };

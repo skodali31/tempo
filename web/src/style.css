@@ -2581,3 +2581,6 @@ main {
 .clock-dialog input { width: 100%; padding: 10px; border-radius: 9px; background: #101013; border: 1px solid #ffffff32; color: white; font-size: 18px; }
 .clock-dialog .btn { justify-content: center; min-height: 38px; }
 .clock-dialog .btn[type=submit] { background: linear-gradient(#ac2840,#771024); color: white; }
+.clock-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.clock-presets .btn { padding: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clock-presets .btn[aria-pressed=true] { background: #75172a; border-color: #fa6179; color: white; }
