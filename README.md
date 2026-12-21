@@ -35,20 +35,23 @@ On desktop, **Move trace** below the history shows the current position as a
 miniature grid. Click it to replay the last move, or select an earlier move in
 the history to see its path.
 
-## Plan a sequence
+## Premoves and board annotations
 
-While the computer thinks, click or drag to queue premoves. For more time, choose
-**Plan moves** below the board. This pauses the computer so you can add as many
-steps as you like. To move the same piece twice, start the second step from its
-projected square. The numbered gold squares and list show the plan.
+While the computer thinks, keep clicking or dragging your pieces to queue moves.
+To move a piece twice, start from its projected square. Each input gives you
+another 1.2 seconds to continue. Gold numbers show the planned destinations.
 
-Choose **Undo last** to remove the last step or press Escape to clear the queue.
-**Run moves** resumes play. The preview only shows your intended moves. Tempo
-checks each step against the actual position on your turn. An illegal step stops
-the sequence and clears the rest. If a pawn has several promotion options, Tempo
-waits for you to choose.
+**Right-click once** anywhere on the board to cancel the whole queue. Escape and
+the on-screen cancel button also work. **Undo last** removes just the last step.
+Tempo checks each move when your turn arrives. An illegal step clears the rest.
+If you have several promotion options, Tempo waits for your choice.
 
-![A five-step plan for White with the computer paused](docs/images/premove.png)
+**Right-drag** between squares to draw an arrow without cancelling premoves.
+With no queue or selection, right-click a square to highlight it. Hold Shift for
+green, Alt for blue or Ctrl for gold. Repeat a gesture to remove that mark, or
+left-click the board to clear the drawings.
+
+![Five premoves queued while Black thinks, with a red arrow drawn from b3 to g5](docs/images/premove.png)
 
 ## Save a variant and play it later
 

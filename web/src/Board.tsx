@@ -16,6 +16,7 @@ import { matches, project, type Premove } from "./premoves";
 interface Props {
   queue: Premove[];
   player: State["turn"] | null;
+  onQueueInput: () => void;
   onPremove?: (move: Premove) => void;
   clearPremove: () => void;
   onInvalid: () => void;
@@ -51,6 +52,7 @@ export function Board({
   state,
   queue,
   player,
+  onQueueInput,
   onPremove,
   clearPremove,
   onInvalid,
@@ -63,6 +65,9 @@ export function Board({
   ending,
   onPlayAgain,
 }: Props) {
+  type Mark = { from: number; to: number; color: string };
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [drawing, setDrawing] = useState<Mark | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const previousRules = useRef(rules);
   useEffect(() => {
@@ -160,6 +165,7 @@ export function Board({
   const click = (sq: number) => {
     setChoosing(null);
     if (queueing) {
+      onQueueInput();
       if (selected !== null && !own(sq)) onPremove({ from: selected, to: sq });
       setSelected(own(sq) && selected !== sq ? sq : null);
       return;
@@ -197,9 +203,18 @@ export function Board({
 
   const pointerDown = (e: PointerEvent<HTMLButtonElement>, sq: number) => {
     skipClick.current = false;
+    if (e.button === 2) {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const color = e.shiftKey ? "#73d89e" : e.altKey ? "#78baff" : e.ctrlKey ? "#ffbf59" : "#f34154";
+      setDrawing({ from: sq, to: sq, color });
+      return;
+    }
     if (e.button !== 0) return;
+    setMarks([]);
     if (queueing) {
       if (!own(sq)) return;
+      onQueueInput();
     } else if (!live || from(sq).length === 0) return;
     try {
       // Keeps the moves and the release coming here even when the pointer leaves.
@@ -218,12 +233,31 @@ export function Board({
   };
 
   const pointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    if (drawing) {
+      const to = squareAt(e.clientX, e.clientY);
+      if (to !== null && to !== drawing.to) setDrawing({ ...drawing, to });
+      return;
+    }
     if (!drag) return;
     const moved = drag.moved || Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 4;
     setDrag({ ...drag, x: e.clientX, y: e.clientY, over: squareAt(e.clientX, e.clientY), moved });
   };
 
   const pointerUp = (e: PointerEvent<HTMLButtonElement>) => {
+    if (drawing) {
+      setDrawing(null);
+      const to = squareAt(e.clientX, e.clientY);
+      if (to === null) return;
+      if (to === drawing.from && (queue.length || selected !== null)) {
+        clearPremove();
+        setSelected(null);
+        return;
+      }
+      const other = marks.filter((m) => m.from !== drawing.from || m.to !== to);
+      const repeated = marks.some((m) => m.from === drawing.from && m.to === to && m.color === drawing.color);
+      setMarks(repeated ? other : [...other, { ...drawing, to }]);
+      return;
+    }
     if (!drag) return;
     setDrag(null);
     if (!drag.moved) return;
@@ -231,6 +265,7 @@ export function Board({
     skipClick.current = true;
     const to = squareAt(e.clientX, e.clientY);
     if (queueing) {
+      onQueueInput();
       if (to !== null && !own(to)) onPremove({ from: drag.sq, to });
       setSelected(null);
     } else if (live && to !== null && to !== drag.sq) moveTo(drag.sq, to);
@@ -261,6 +296,7 @@ export function Board({
         className={`board${drag?.moved ? " dragging" : ""}`}
         style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, aspectRatio: `${width} / ${height}` }}
         ref={grid}
+        onContextMenu={(e) => e.preventDefault()}
         role="grid"
         aria-label={`${state.name} board`}
       >
@@ -307,7 +343,10 @@ export function Board({
                 onPointerDown={(e) => pointerDown(e, sq)}
                 onPointerMove={pointerMove}
                 onPointerUp={pointerUp}
-                onPointerCancel={() => setDrag(null)}
+                onPointerCancel={() => {
+                  setDrag(null);
+                  setDrawing(null);
+                }}
                 aria-label={squareName(sq, width) + (piece ? `, ${cell.side} ${piece.name}` : "")}
               >
                 {target && <span className="move-ring" aria-hidden />}
@@ -327,6 +366,40 @@ export function Board({
           }),
         )}
       </div>
+      {(marks.length > 0 || drawing) && (
+        <svg className="annotations" viewBox={`0 0 ${width} ${height}`} aria-hidden>
+          {(drawing ? [...marks, drawing] : marks).map(({ from, to, color }, i) => {
+            const [x, y] = at(from);
+            const [u, v] = at(to);
+            if (from === to)
+              return (
+                <rect
+                  key={i}
+                  x={x + 0.04}
+                  y={y + 0.04}
+                  width=".92"
+                  height=".92"
+                  rx=".05"
+                  fill={color}
+                  fillOpacity=".38"
+                  stroke={color}
+                  strokeWidth=".06"
+                />
+              );
+            const length = Math.hypot(u - x, v - y);
+            const angle = (Math.atan2(v - y, u - x) * 180) / Math.PI;
+            return (
+              <path
+                key={i}
+                transform={`translate(${x + 0.5} ${y + 0.5}) rotate(${angle})`}
+                fill={color}
+                opacity=".9"
+                d={`M0 -.085 H${length - 0.37} V-.25 L${length + 0.05} 0 l-.42 .25 V.085 H0Z`}
+              />
+            );
+          })}
+        </svg>
+      )}
       {drag?.moved && board[drag.sq] && (
         <div className="ghost" style={{ left: drag.x, top: drag.y, width: drag.size, height: drag.size }} aria-hidden>
           <Glyph piece={pieces[board[drag.sq]!.piece]} side={board[drag.sq]!.side} />

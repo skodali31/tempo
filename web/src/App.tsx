@@ -84,15 +84,15 @@ export function App() {
   const [hideMoves, setHideMoves] = useState(false);
   const [hideEditor, setHideEditor] = useState(false);
   const [queue, setQueue] = useState<Premove[]>([]);
-  const [planning, setPlanning] = useState(false);
+  const inputDeadline = useRef(0);
   const queueLine = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const line = queueLine.current;
-    if (line) line.scrollLeft = planning ? line.scrollWidth : 0;
-  }, [queue.length, planning]);
+    if (line) line.scrollLeft = line.scrollWidth;
+  }, [queue.length]);
   const clearQueue = () => {
     setQueue([]);
-    setPlanning(false);
+    inputDeadline.current = 0;
   };
   const [review, setReview] = useState<State | null>(null);
   const [flipped, setFlipped] = useState(false);
@@ -211,22 +211,31 @@ export function App() {
   // Leave time to queue a premove. If anything changes while it thinks (a
   // take-back, an edit to the rules), its answer is thrown away.
   useEffect(() => {
-    if (!computerTurn || !state || planning) return;
+    if (!computerTurn || !state) return;
     let cancelled = false;
     const reply = think(compiled.current, state.history, level);
-    const timer = setTimeout(async () => {
+    inputDeadline.current = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const playReply = async () => {
       const m = await reply;
+      // Give consecutive premoves a chance to finish without restarting the search.
+      const remaining = inputDeadline.current - performance.now();
+      if (!cancelled && remaining > 0) {
+        timer = setTimeout(playReply, remaining);
+        return;
+      }
       const g = game.current;
       if (cancelled || !m || !g) return;
       if (stateOf(g).history.length !== state.history.length) return;
       g.play(m);
       update("reply");
-    }, 1200);
+    };
+    timer = setTimeout(playReply, 1200);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [computerTurn, state, level, planning]);
+  }, [computerTurn, state, level]);
 
   // Taking back against the computer undoes its reply too, so it's your move again.
   const takeBack = () => {
@@ -292,23 +301,19 @@ export function App() {
   // A line under the board when the rules leave the player to move only a few moves.
   const mover = state && who(state.turn);
   const note =
-    !review && !planning && state && !stale && hints
-      ? forcedNote(state, mover === "Computer" ? "The computer" : mover!)
-      : null;
+    !review && state && !stale && hints ? forcedNote(state, mover === "Computer" ? "The computer" : mover!) : null;
   const ending = state?.outcome ? endingOf(state.outcome, computer) : null;
-  const status = planning
-    ? "Planning moves"
-    : review
-      ? ply
-        ? "Reviewing move " + ply
-        : "Starting position"
-      : !state
-        ? ""
-        : state.outcome
-          ? state.outcome.text
-          : computerTurn
-            ? `The computer is thinking${state.check ? " (in check)" : ""}…`
-            : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
+  const status = review
+    ? ply
+      ? "Reviewing move " + ply
+      : "Starting position"
+    : !state
+      ? ""
+      : state.outcome
+        ? state.outcome.text
+        : computerTurn
+          ? `The computer is thinking${state.check ? " (in check)" : ""}…`
+          : `${state.turn === "white" ? "White" : "Black"} to move${state.check ? ", in check" : ""}`;
 
   const loadGame = (name: string) => {
     const ex = EXAMPLES.find((x) => x.name === name);
@@ -541,12 +546,13 @@ export function App() {
                   rules={compiled.current}
                   flipped={flipped}
                   stale={stale}
-                  waiting={computerTurn || !!review || planning}
+                  waiting={computerTurn || !!review}
                   queue={queue}
                   player={computer === "black" ? "white" : computer === "white" ? "black" : null}
-                  onPremove={
-                    computerTurn || planning ? (move) => setQueue((previous) => [...previous, move]) : undefined
-                  }
+                  onQueueInput={() => {
+                    inputDeadline.current = performance.now() + 1200;
+                  }}
+                  onPremove={computerTurn ? (move) => setQueue((previous) => [...previous, move]) : undefined}
                   clearPremove={clearQueue}
                   onInvalid={() => {
                     clearQueue();
@@ -563,41 +569,23 @@ export function App() {
                   }}
                 />
                 <Material state={shown} side={bottom} label={who(bottom)} />
-                {computer && !review && !stale && !state.outcome && (
+                {queue.length > 0 && (
                   <div className="queue">
-                    <button className="btn plan" aria-pressed={planning} onClick={() => setPlanning(!planning)}>
-                      <svg aria-hidden viewBox="0 0 20 20">
-                        <path d="M3 5l5 5-5 5M11 5l5 5-5 5" />
-                      </svg>
-                      {planning ? (queue.length ? "Run moves" : "Resume") : "Plan moves"}
-                    </button>
-                    {queue.length ? (
-                      <>
-                        <div ref={queueLine} className="line" aria-label="Queued moves" role="status">
-                          {queue.map(({ from, to }, i) => (
-                            <span key={i}>
-                              {i + 1}. {squareName(from, state.width)} → {squareName(to, state.width)}
-                            </span>
-                          ))}
-                        </div>
-                        {queue.length > 1 && (
-                          <button className="btn" onClick={() => setQueue((q) => q.slice(0, -1))}>
-                            Undo last
-                          </button>
-                        )}
-                        <button className="btn" onClick={clearQueue}>
-                          {queue.length > 1 ? "Clear queue" : "Cancel premove"}
-                        </button>
-                      </>
-                    ) : (
-                      <span>
-                        {planning
-                          ? "Play your sequence. The computer is paused."
-                          : computerTurn
-                            ? "Select a piece to premove."
-                            : null}
-                      </span>
+                    <div ref={queueLine} className="line" aria-label="Queued moves" role="status">
+                      {queue.map(({ from, to }, i) => (
+                        <span key={i}>
+                          {i + 1}. {squareName(from, state.width)} → {squareName(to, state.width)}
+                        </span>
+                      ))}
+                    </div>
+                    {queue.length > 1 && (
+                      <button className="btn" onClick={() => setQueue((q) => q.slice(0, -1))}>
+                        Undo last
+                      </button>
                     )}
+                    <button className="btn" onClick={clearQueue}>
+                      {queue.length > 1 ? "Clear queue" : "Cancel premove"}
+                    </button>
                   </div>
                 )}
                 {note && (
@@ -649,11 +637,7 @@ export function App() {
                   <div className="controls">
                     <button
                       disabled={
-                        planning ||
-                        !!review ||
-                        stale ||
-                        computerTurn ||
-                        state.history.length < (computer === "white" ? 2 : 1)
+                        !!review || stale || computerTurn || state.history.length < (computer === "white" ? 2 : 1)
                       }
                       onClick={takeBack}
                     >
