@@ -69,6 +69,21 @@ export function Board({
   const [marks, setMarks] = useState<Mark[]>([]);
   const [drawing, setDrawing] = useState<Mark | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  // Secondary clicks can be retargeted outside a square during pointer
+  // capture. Cancel the native menu before it reaches the page, only here.
+  useLayoutEffect(() => {
+    const board = grid.current;
+    if (!board) return;
+    const suppressMenu = (event: MouseEvent) => {
+      const box = board.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX < box.right &&
+        event.clientY >= box.top && event.clientY < box.bottom;
+      if (inside || event.composedPath().includes(board)) event.preventDefault();
+    };
+    window.addEventListener("contextmenu", suppressMenu, true);
+    return () => window.removeEventListener("contextmenu", suppressMenu, true);
+  }, []);
+
   const previousRules = useRef(rules);
   useEffect(() => {
     const before = previousRules.current;
@@ -203,10 +218,17 @@ export function Board({
 
   const pointerDown = (e: PointerEvent<HTMLButtonElement>, sq: number) => {
     skipClick.current = false;
-    if (e.button === 2) {
+    // macOS may report Control-click as a primary mouse button.
+    const controlClick = e.button === 0 && e.ctrlKey && e.pointerType === "mouse";
+    if (e.button === 2 || controlClick) {
       e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
-      const color = e.shiftKey ? "#73d89e" : e.altKey ? "#78baff" : e.ctrlKey ? "#ffbf59" : "#f34154";
+      skipClick.current = controlClick;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Pointer events still reach the squares under the cursor.
+      }
+      const color = e.shiftKey ? "#73d89e" : e.altKey ? "#78baff" : e.ctrlKey && !controlClick ? "#ffbf59" : "#f34154";
       setDrawing({ from: sq, to: sq, color });
       return;
     }
@@ -296,7 +318,7 @@ export function Board({
         className={`board${drag?.moved ? " dragging" : ""}`}
         style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, aspectRatio: `${width} / ${height}` }}
         ref={grid}
-        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
         role="grid"
         aria-label={`${state.name} board`}
       >
