@@ -14,8 +14,8 @@ result right away, against a friend or the computer. The board updates as you ed
 the Share button gives you a link that opens your variant for anyone.
 
 On a Mac you can keep Tempo as an app with its own window and Dock icon: in Safari choose
-**File › Add to Dock**, or in Chrome or Edge press **Install** at the top of the page. It
-works offline once installed.
+**File › Add to Dock**, or in Chrome or Edge press **Install** at the top of the page. After
+you've opened it a couple of times, it works offline too.
 
 ## Play and review moves
 
@@ -30,6 +30,14 @@ has played one.
 
 Under **Opponent**, choose a side to play against the computer. The four levels
 are Adagio (easy), Andante (medium), Allegro (hard) and Presto (hardest).
+
+Captured pieces and the material lead appear beside each player's name. When the rules
+leave only a few moves, such as a check or a capture you have to make, a note under the
+board says why. Turn that off with **Forced move hints**.
+
+When a piece promotes, pick its replacement from the pictures beside the square. When
+the game ends, a card on the board shows the result, with **Play again** and
+**View board**.
 
 On desktop, **Move trace** below the history shows the current position as a
 miniature grid. Click it to replay the last move, or select an earlier move in
@@ -99,6 +107,8 @@ piece pawn P {
   promote on rank 8 to queen rook bishop knight
 }
 piece knight N { leap (1, 2) }
+piece bishop B { slide diagonal }
+piece rook   R { slide orthogonal }
 piece queen  Q { slide all }
 piece king   K { step all royal }
 
@@ -110,7 +120,8 @@ win by reaching d4 e4 d5 e5 with king
 
 The [language guide](docs/language.md) explains every line, and [examples](examples/)
 has full chess, King of the Hill, Antichess, and Atomic, plus Hillside Scramble, an
-invented game with zebras, camels and a centre-square win. Mistakes get a clear message
+invented game with zebras, camels and a centre-square win. The playground adds Mini Chess
+and a blank board to start from. Mistakes get a clear message
 pointing to the line, with a suggested fix.
 
 ## How fast is it?
@@ -126,7 +137,7 @@ chess engine written by hand:
 | Generated Rust code | 62 million |
 | Hand-written chess engine | 63 million |
 
-So code generated from a 35-line rules file is as fast as an engine built for chess
+So code generated from a 37-line rules file is as fast as an engine built for chess
 alone. CI also checks every commit and fails if any mode gets more than 10% slower.
 
 ## Does it get the rules right?
@@ -155,6 +166,9 @@ alone. CI also checks every commit and fails if any mode gets more than 10% slow
 - **An opponent that knows no chess.** The computer has to play variants nobody has
   written yet, so it works out each piece's value from how many squares it can reach,
   and takes wins and losses straight from the rules file.
+- **Premoves in games with unknown rules.** You can queue moves before the computer
+  replies, but nobody knows yet which will be legal. Tempo shows where the pieces would
+  land, then checks each move against the real rules when its turn comes.
 - **An easier way in.** The first beginner mode was Scratch-style blocks, but it was large
   and still felt like programming. The visual builder replaced it.
 
